@@ -227,6 +227,12 @@ footer ul{margin:6px 0 0 18px;padding:0}
 .bars b{font-weight:600;text-align:right;color:var(--text)}
 .b-hi{background:var(--green)} .b-mid{background:var(--amber)} .b-lo{background:var(--red)}
 .amb{color:var(--amber)}
+.phr{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.fsbtn{padding:5px 10px;font-size:12.5px;font-weight:700}
+.panel.fs{position:fixed;inset:0;z-index:50;margin:0;border-radius:0;overflow:auto;padding:16px 20px}
+.panel.fs .chartbox{height:calc(100vh - 190px)}
+.panel.fs .lmapwrap{max-height:calc(100vh - 140px);overflow:auto}
+.panel.fs .lb{padding:9px 6px 8px}.panel.fs .lb b{font-size:15px}.panel.fs .lb .lp{font-size:13.5px}
 </style>
 </head>
 <body>
@@ -241,7 +247,7 @@ footer ul{margin:6px 0 0 18px;padding:0}
       <div class="seg" id="themeSeg"><button data-theme="dark">🌙 Tối</button><button data-theme="light">☀️ Sáng</button></div>
       <span id="badge" class="badge"><span class="dot"></span><span>Đang kết nối dữ liệu…</span></span>
       <div id="meta" class="meta"></div>
-      <div class="hbtns"><button class="livebtn" id="liveBtn" title="Mở Claude để kéo dữ liệu FinLens mới nhất và cập nhật trang">⚡ Cập nhật live</button></div>
+      <div class="hbtns"><button class="btn fsbtn" id="pageFs" title="Toàn màn hình cả trang (phím F)">⛶ Toàn màn hình</button><button class="livebtn" id="liveBtn" title="Mở Claude để kéo dữ liệu FinLens mới nhất và cập nhật trang">⚡ Cập nhật live</button></div>
     </div>
   </header>
 
@@ -267,7 +273,7 @@ footer ul{margin:6px 0 0 18px;padding:0}
   <section class="panel" id="chartPanel">
     <div class="ph">
       <div><h2>Bản đồ performance ngành</h2><div class="sub" id="chartSub">15 phiên gần nhất</div></div>
-      <span class="pill acc" id="chartTag">ICB CẤP 2</span>
+      <div class="phr"><span class="pill acc" id="chartTag">ICB CẤP 2</span><button class="btn fsbtn" data-fs="chartPanel" title="Phóng to biểu đồ (Esc để thoát)">⛶ Phóng to</button></div>
     </div>
     <div class="legend" id="legend"></div>
     <div class="chartbox"><canvas id="chart"></canvas></div>
@@ -278,7 +284,7 @@ footer ul{margin:6px 0 0 18px;padding:0}
   <section class="panel" id="leadPanel">
     <div class="ph">
       <div><h2>Bản đồ mã mạnh nhất trong ngành mạnh nhất</h2><div class="sub" id="leadSub">Trái → phải: ngành mạnh → yếu (theo hạng bảng) · trong cột: mã RS cao nhất ở trên cùng</div></div>
-      <div class="seg" id="leadMode"><button data-m="rs">RS Rating</button><button data-m="perf">Biến động giá</button></div>
+      <div class="phr"><div class="seg" id="leadMode"><button data-m="rs">RS Rating</button><button data-m="perf">Biến động giá</button></div><button class="btn fsbtn" data-fs="leadPanel" title="Phóng to bản đồ leader (Esc để thoát)">⛶ Phóng to</button></div>
     </div>
     <div class="lmapwrap"><div class="lmap" id="leadMap"></div></div>
     <div class="rule" id="leadNote"></div>
@@ -748,10 +754,35 @@ $("liveBtn").addEventListener("click", async () => {
   window.open("https://claude.ai/new?q=" + encodeURIComponent(LIVE_PROMPT), "_blank", "noopener");
   toast("Đã mở Claude với lệnh cập nhật (lệnh cũng đã copy vào clipboard). Gửi lệnh → khoảng 3–5 phút sau trang tự hiện số mới.", 9000);
 });
-function toggleFs(on) { $("tablecard").classList.toggle("fs", on); document.body.style.overflow = on ? "hidden" : ""; }
+function toggleFs(on) { $("tablecard").classList.toggle("fs", on); syncScroll(); }
+function syncScroll() { document.body.style.overflow = document.querySelector(".fs") ? "hidden" : ""; }
+function panelFs(id, on) {
+  const el = $(id); if (!el) return;
+  const want = on ?? !el.classList.contains("fs");
+  document.querySelectorAll(".panel.fs").forEach((p) => { if (p !== el) p.classList.remove("fs"); });
+  el.classList.toggle("fs", want);
+  document.querySelectorAll(`[data-fs="${id}"]`).forEach((b) => (b.textContent = want ? "✕ Thu nhỏ" : "⛶ Phóng to"));
+  syncScroll();
+  if (id === "chartPanel" && S.chart) setTimeout(() => S.chart.resize(), 30);
+}
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-fs]"); if (b) panelFs(b.dataset.fs); });
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+function pageFs() {
+  const d = document.documentElement;
+  if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+  else if (d.requestFullscreen || d.webkitRequestFullscreen) (d.requestFullscreen || d.webkitRequestFullscreen).call(d);
+  else toast("Trình duyệt này không hỗ trợ toàn màn hình — trên iPhone hãy dùng “Thêm vào MH chính” để mở như ứng dụng.", 6000);
+}
+function syncPageFs() { $("pageFs").textContent = fsEl() ? "✕ Thoát toàn màn hình" : "⛶ Toàn màn hình"; if (S.chart) setTimeout(() => S.chart.resize(), 60); }
+document.addEventListener("fullscreenchange", syncPageFs);
+document.addEventListener("webkitfullscreenchange", syncPageFs);
+$("pageFs").addEventListener("click", pageFs);
 $("fullscreen").addEventListener("click", () => toggleFs(true));
 $("fsClose").addEventListener("click", () => toggleFs(false));
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") toggleFs(false); });
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { toggleFs(false); document.querySelectorAll(".panel.fs").forEach((p) => panelFs(p.id, false)); }
+  if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.metaKey && !e.altKey && !/input|textarea/i.test(e.target.tagName)) pageFs();
+});
 
 load();
 setInterval(load, 60000);
