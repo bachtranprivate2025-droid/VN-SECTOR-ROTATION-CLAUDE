@@ -7,7 +7,7 @@ Repo: `bachtranprivate2025-droid/vn-sector-rotation-claude` (nhánh `main`). Tra
 ## 0. Chuẩn bị
 1. Gắn repo với quyền push (`add_repo`, access `push`), clone `--depth 1` vào thư mục làm việc.
 2. Nạp tool FinLens một lần bằng ToolSearch:
-   `select:mcp__Finlens__market_today,mcp__Finlens__market_index_history,mcp__Finlens__screener_run,mcp__Finlens__flows_sector_flow,mcp__Finlens__flows_sector_intraday`
+   `select:mcp__Finlens__market_today,mcp__Finlens__market_index_history,mcp__Finlens__screener_run,mcp__Finlens__flows_sector_flow,mcp__Finlens__flows_sector_intraday,mcp__Finlens__market_sector_snapshot`
 
 ## 1. Kéo dữ liệu FinLens (gọi song song được)
 | # | Lệnh gọi | Ghi vào khối |
@@ -17,6 +17,7 @@ Repo: `bachtranprivate2025-droid/vn-sector-rotation-claude` (nhánh `main`). Tra
 | c | `screener_run(sort_by="rs_score", sort_dir="desc", limit=200)` **và** `screener_run(sort_by="rs_score", sort_dir="asc", limit=40)` | `screener` |
 | d | `flows_sector_flow(days=10, top=20)` | `flow10` |
 | e | `flows_sector_intraday(level=2, interval_minutes=60, top=3)` | `intraday` |
+| f | `market_sector_snapshot(icb_code, days=10, top_n=1)` cho **đủ 19 mã ngành** ở bước b | `sectors` |
 
 ## 2. Ghi `data/inputs/latest.json` (ghi đè toàn bộ)
 Chép số **đúng như tool trả về**, không làm tròn lại, không tự suy số.
@@ -32,12 +33,16 @@ Chép số **đúng như tool trả về**, không làm tròn lại, không tự
  "flow10": {"from": "<d.period_from>", "to": "<d.period_to>", "rows": "icb_code,net_bil\n... (cả inflow lẫn outflow)"},
  "intraday": {"sessionDate": "<e.session_date>", "status": "<e.session_status>", "asOf": "<e.as_of>",
               "prevDate": "<e.prev_session_date>", "totalBil": <e.total_value_bil>,
-              "rows": "icb_code,value_bil,share_pct,share_vs_prev_pp\n... (19 dòng)"}
+              "rows": "icb_code,value_bil,share_pct,share_vs_prev_pp\n... (19 dòng)"},
+ "sectors": {"asOf": "<f.as_of>", "flowFrom": "<f.flows.period_from>", "flowTo": "<f.flows.period_to>",
+             "propTo": "<f.flows.proprietary_to>",
+             "rows": "icb_code,ma20,ma50,ma200,ma50_chg5,ma50_chg20,composite,foreign_net,prop_net,pe_agg,pb_med,roe_med\n... (19 dòng)"}
 }
 ```
 Quy tắc:
 - `index.dates` lấy theo VNINDEX. Một ngành chỉ được đưa vào `series` nếu 5 ngày của nó **trùng** 5 ngày VNINDEX; nếu lệch thì bỏ ngành đó (script giữ số cũ). Volume ghi số nguyên (bỏ `.0`).
 - `screener.rows`: một dòng mỗi mã, giữ `icb_code` 4 chữ số (vd `0533`), ghi cả 2 lần gọi (trùng mã không sao, script tự lọc).
+- `sectors.rows` (bước f) lấy theo thứ tự: `breadth.pct_above_ma20, pct_above_ma50, pct_above_ma200, ma50_change_5d, ma50_change_20d, breadth_composite`, `flows.foreign_net_bil, proprietary_net_bil`, `valuation.pe_aggregate, pb_median, roe_median`. Trường null thì để trống giữa hai dấu phẩy.
 - `rs_score` lấy từ `values.rs_score` (hoặc `rs_rating`).
 - Mọi chuỗi CSV dùng `\n` giữa các dòng, không có dòng tiêu đề.
 
@@ -58,7 +63,7 @@ GitHub Actions tự deploy Pages (~1 phút). Trang tự tải lại mỗi 60 gi�
 ## 5. Báo kết quả (tiếng Việt, ngắn, có màu 🟢🟡⚠🔴)
 - Phiên / trạng thái (trong phiên · đã đóng cửa · chờ EOD) và giờ dữ liệu.
 - Top 3 và đáy 3 ngành theo điểm; nếu đang trong phiên thì thêm top 3 RS trong phiên.
-- Rotation phiên gần nhất (xác nhận hay chưa) và ngành có dòng tiền chủ động 10 phiên mạnh nhất / yếu nhất.
+- Rotation phiên gần nhất (xác nhận hay chưa); ngành có khối ngoại + tự doanh 10 phiên mạnh nhất / yếu nhất; ngành có độ rộng (% trên MA50) cao nhất / thấp nhất.
 - Link trang.
 
 ## Ghi chú kỹ thuật

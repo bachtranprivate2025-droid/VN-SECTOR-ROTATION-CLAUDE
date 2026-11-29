@@ -6,7 +6,9 @@ Trang: https://bachtranprivate2025-droid.github.io/VN-SECTOR-ROTATION-CLAUDE/
 
 - Performance ngày / 3D / 1W / 1M, RS vs VNINDEX, điểm RS đa khung, Sức mạnh /5, nhãn Rotation
 - RS vs VNINDEX 10 phiên, Relative RVOL 10 phiên, rotation theo từng phiên
-- Dòng tiền mua − bán chủ động 10 phiên theo ngành, tỷ trọng giá trị giao dịch trong phiên
+- Độ rộng ngành: % mã trên MA20 / MA50 / MA200 và thay đổi 5 / 20 phiên
+- Khối ngoại + tự doanh ròng 10 phiên theo ngành (đủ 19 ngành), dòng tiền mua − bán chủ động, tỷ trọng giá trị giao dịch trong phiên
+- P/E, P/B, ROE trung vị theo ngành
 - Bản đồ leader: mã RS Rating cao nhất trong từng ngành (rổ thanh khoản FinLens ~219 mã)
 - Chế độ **Trong phiên**: Perf ngành ước tính trong phiên + điểm LIVE trên chart
 

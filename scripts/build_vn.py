@@ -239,6 +239,20 @@ def intraday_by_l2(inp: dict) -> tuple[dict, dict]:
     return out, meta
 
 
+def sectors_snapshot(inp: dict) -> tuple[dict, dict]:
+    """Per ICB-2 snapshot from FinLens market_sector_snapshot: breadth, foreign & proprietary flow, valuation."""
+    sb = inp.get("sectors") or {}
+    out = {}
+    for p in csv_rows(sb.get("rows", ""), 12):
+        code = p[0].zfill(4)
+        v = [fnum(x) for x in p[1:12]]
+        out[code] = {"ma20": v[0], "ma50": v[1], "ma200": v[2], "ma50chg5": v[3], "ma50chg20": v[4],
+                     "composite": v[5], "foreign": v[6], "prop": v[7], "pe": v[8], "pb": v[9], "roe": v[10]}
+    meta = {k: sb.get(k) for k in ("asOf", "flowFrom", "flowTo", "propTo")}
+    meta["rows"] = len(out)
+    return out, meta
+
+
 # ---------------------------------------------------------------- build
 def build(now: datetime) -> dict:
     cfg = json.loads((ROOT / "config" / "sectors.json").read_text("utf-8"))
@@ -293,14 +307,22 @@ def build(now: datetime) -> dict:
         x["leaders"] = [{k: r[k] for k in ("t", "ex", "icb", "close", "perfD", "perfM", "rating", "rsD", "val")} for r in lst]
         x["leaderCount"] = len(by_l2.get(x["code"], []))
 
-    # active net flow (10 sessions, ICB-4 → ICB-2)
+    # active net flow (10 sessions, ICB-4 → ICB-2; only ICB-4 in FinLens top in/out lists)
     flows, flow_meta = flow_by_l2(inp)
+    snap, snap_meta = sectors_snapshot(inp)
     for x in items:
         f = flows.get(x["code"])
         x["flow10"] = rnd(f["net"], 1) if f else None
         x["flowParts"] = sorted(f["parts"], key=lambda p: p["net"]) if f else []
+        sn = snap.get(x["code"]) or {}
+        x["breadth"] = {k: sn.get(k) for k in ("ma20", "ma50", "ma200", "ma50chg5", "ma50chg20", "composite")} if sn else None
+        x["foreign10"] = rnd(sn.get("foreign"), 1) if sn else None
+        x["prop10"] = rnd(sn.get("prop"), 1) if sn else None
+        x["smart10"] = rnd((sn.get("foreign") or 0) + (sn.get("prop") or 0), 1) if sn and (sn.get("foreign") is not None or sn.get("prop") is not None) else None
+        x["valuation"] = {k: sn.get(k) for k in ("pe", "pb", "roe")} if sn else None
         sw = x.get("rsW")
-        confirmed = sw is not None and sw > 0 and x["flow10"] is not None and x["flow10"] > 0
+        money = x["smart10"] if x["smart10"] is not None else x["flow10"]
+        confirmed = sw is not None and sw > 0 and money is not None and money > 0
         x["catalystConfirmed"] = confirmed
         x["catalyst"] = ("RS + dòng tiền xác nhận: " if confirmed else "Theo dõi: ") + x["theme"]
 
@@ -348,6 +370,7 @@ def build(now: datetime) -> dict:
         "screenerAsOf": scr_asof,
         "screenerRows": len(scr),
         "flowMeta": flow_meta,
+        "sectorMeta": snap_meta,
         "intradayMeta": intra_meta,
         "errors": ERRORS,
         "source": "FinLens MCP (chỉ số ngành ICB cấp 2 total-return, screener, dòng tiền chủ động, GTGD trong phiên)",
