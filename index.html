@@ -1,0 +1,737 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0b0b0c" />
+<meta name="description" content="VN sector rotation dashboard — ICB level 2 vs VNINDEX, data from FinLens" />
+<title>VN Sector Rotation</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("rot.theme")||"dark"}catch(e){document.documentElement.dataset.theme="dark"}</script>
+<style>
+:root{
+  --bg:#0b0b0c; --panel:#121214; --panel2:#18181b; --line:#25252a; --line2:#34343a;
+  --text:#ececec; --muted:#a0a0a6; --dim:#6b6b72;
+  --accent:#e6b07a; --accent-d:#241b12; --accent-b:#5c4630; --hover:#17130f;
+  --green:#45c97c; --green2:#14532d; --red:#ef6a6a; --amber:#ffd166; --blue:#4ea8ff; --purple:#c084fc;
+  --chip:#1a1a1a; --mono:"JetBrains Mono","IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);
+  font:14px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-decoration:none}
+.wrap{max-width:1500px;margin:0 auto;padding:20px 18px 40px}
+.num,.big,.lg span,.rot small{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.pos{color:var(--green)} .neg{color:var(--red)} .flat{color:var(--muted)}
+small,.sub{color:var(--muted);font-size:12px}
+
+/* header */
+header{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-start}
+.kicker{color:var(--accent);font-size:11px;letter-spacing:.14em;font-weight:700;text-transform:uppercase}
+h1{margin:4px 0 4px;font-size:30px;letter-spacing:-.01em;font-weight:800;color:var(--accent)}
+.lede{color:var(--muted);font-size:13px;margin:0}
+.status{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.badge{display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border-radius:999px;font-size:12px;font-weight:600;
+  border:1px solid var(--line2);background:var(--panel2);white-space:nowrap}
+.badge .dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.badge.live{border-color:var(--accent-b);background:var(--accent-d);color:#f0d2b0} .badge.live .dot{background:var(--accent);box-shadow:0 0 0 3px #e6b07a33;animation:pulse 1.6s infinite}
+.badge.done .dot{background:var(--blue)} .badge.warn{border-color:#6b2020;background:#2a0f0f;color:#ffb3b3} .badge.warn .dot{background:var(--red)}
+@keyframes pulse{50%{box-shadow:0 0 0 6px #e6b07a00}}
+.meta{color:var(--muted);font-size:12px;text-align:right}
+
+/* mode control */
+.modes{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:16px 0 12px}
+.seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:3px}
+.seg button{background:none;border:0;color:var(--muted);padding:6px 14px;border-radius:3px;font:inherit;font-size:13px;cursor:pointer;font-weight:600}
+.seg button.on{background:var(--accent-d);color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent-b)}
+.modes .note{color:var(--dim);font-size:12px;margin-left:auto}
+
+/* cards */
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.card{background:var(--panel);border:1px solid var(--line);border-top:2px solid var(--accent-b);border-radius:4px;padding:12px 14px;min-width:0}
+.card .lbl{color:var(--accent);font-size:11px;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.card .val{font-size:19px;font-weight:700;margin:3px 0 2px;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .val.g{color:var(--green)} .card .val.r{color:var(--red)}
+
+/* panels */
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:14px 16px;margin-top:12px}
+.ph{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.ph h2{margin:0;color:var(--accent);font-size:13px;letter-spacing:.06em;text-transform:uppercase;font-weight:800}
+.ph .sub{margin-top:2px}
+.pill{display:inline-block;padding:3px 9px;border-radius:3px;font-size:11px;font-weight:700;border:1px solid var(--line2);background:var(--chip);color:var(--muted);white-space:nowrap}
+.pill.ok{background:#0b2414;border-color:#1d6b3a;color:var(--green)}
+.pill.acc{background:var(--accent-d);border-color:var(--accent-b);color:var(--accent)}
+.pill.wait{background:#2a2108;border-color:#6b5520;color:var(--amber)}
+.pill.no{background:#2a0f0f;border-color:#6b2020;color:#ff8a8a}
+.callout{margin-top:10px;background:#16120d;border:1px solid #3a2e20;border-left:3px solid var(--accent-b);border-radius:3px;padding:10px 12px;font-weight:600}
+.callout.ok{background:#07170d;border-color:#1d5c34;border-left-color:var(--green)}
+.rule{color:var(--dim);font-size:11.5px;margin-top:8px}
+.explain{color:var(--muted);font-size:12.5px;margin:10px 2px 0}
+.rotlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;margin-top:10px}
+.rot{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--panel2);border:1px solid var(--line);border-radius:3px;padding:8px 10px;font-size:13px}
+.rot b{font-weight:700}
+.rot .d{color:var(--muted);font-size:11.5px;min-width:38px}
+
+/* chart */
+.legend{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
+.lg{display:inline-flex;align-items:center;gap:6px;background:var(--chip);border:1px solid var(--line);border-radius:3px;padding:3px 10px;font-size:12px}
+.lg i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.lg small{font-size:10.5px}
+.chartbox{position:relative;height:340px;margin-top:6px}
+.pager{display:flex;justify-content:center;gap:6px;margin-top:8px}
+.pager button{min-width:32px;height:30px;border-radius:3px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);cursor:pointer;font:inherit}
+.pager button.on{background:var(--accent-d);border-color:var(--accent-b);color:var(--accent);font-weight:700}
+.pager button:disabled{opacity:.35;cursor:default}
+
+/* leader map */
+.lmapwrap{overflow-x:auto;margin-top:12px;padding-bottom:4px}
+.lmap{display:grid;grid-template-columns:repeat(var(--n,11),minmax(96px,1fr));gap:8px;align-items:end;min-width:calc(var(--n,11) * 104px)}
+.lcol{display:flex;flex-direction:column;justify-content:flex-end;min-width:0}
+.lhead{text-align:center;font-family:var(--mono);font-size:12px;font-weight:700;margin-bottom:5px}
+.lhead small{display:block;color:var(--dim);font-family:inherit;font-weight:500;font-size:10px}
+.lb{display:block;text-align:center;text-shadow:0 1px 2px #000a;padding:6px 4px 5px;border-bottom:1px solid var(--bg);color:#fff;line-height:1.25;position:relative}
+.lb:first-of-type{border-radius:3px 3px 0 0} .lb:last-of-type{border-bottom:0;border-radius:0 0 3px 3px}
+.lb:hover{outline:1px solid var(--accent);z-index:1}
+.lb b{font-family:var(--mono);font-size:13px;letter-spacing:.03em}
+.lb .lp{display:block;font-family:var(--mono);font-size:12px;font-weight:700}
+.lb .lp.pos{color:#7dffb0} .lb .lp.neg{color:#ff9b9b} .lb .lp.flat{color:#ffd166}
+.lb .lr{display:block;font-family:var(--mono);font-size:10.5px;color:#ffffffcc}
+.lb .by{position:absolute;top:3px;right:3px;font-size:8.5px;font-weight:800;letter-spacing:.02em;padding:0 3px;border-radius:2px;background:#f7a600;color:#111;font-family:var(--mono)}
+.lname{text-align:center;margin-top:7px;font-size:11.5px;color:var(--muted);line-height:1.3}
+.lname b{display:block;color:var(--accent);font-family:var(--mono);font-size:12.5px}
+.lempty{color:var(--dim);font-size:11px;text-align:center;padding:10px 0}
+
+/* light theme */
+html[data-theme="light"]{
+  --bg:#f4f2ee; --panel:#ffffff; --panel2:#f6f4f0; --line:#e3ded6; --line2:#d3ccc1;
+  --text:#1c1c1f; --muted:#5f5f66; --dim:#8a8a91;
+  --accent:#a8631f; --accent-d:#fbefe2; --accent-b:#e2bd93; --hover:#fbf6ef;
+  --green:#138a4a; --green2:#d6f2e2; --red:#cc3b3b; --amber:#a86b00; --blue:#1f6fc4; --purple:#7c3aed;
+  --chip:#f1eee9; color-scheme:light;
+}
+html[data-theme="light"] th{background:#faf7f2;border-bottom-color:#e2bd93}
+html[data-theme="light"] th.sorted{color:#7a4510;background:var(--accent-d)}
+html[data-theme="light"] .stk3{box-shadow:6px 0 8px -6px #0002}
+html[data-theme="light"] .badge.live{color:#7a4510}
+html[data-theme="light"] .badge.warn,html[data-theme="light"] .pill.no{background:#fde8e8;border-color:#f0b4b4;color:#a12a2a}
+html[data-theme="light"] .pill.ok{background:#e3f6ea;border-color:#9fd8b4}
+html[data-theme="light"] .pill.wait{background:#fdf3dc;border-color:#ebcf8a}
+html[data-theme="light"] .callout{background:#fdf6ec;border-color:#ecd8bc}
+html[data-theme="light"] .callout.ok{background:#e9f7ef;border-color:#a9dcbd}
+html[data-theme="light"] .str.s5,html[data-theme="light"] .r-lead{background:#dcf5e6;color:#0f7a3f}
+html[data-theme="light"] .str.s4,html[data-theme="light"] .r-rest{background:#ebf7ef;color:#2f7a4f}
+html[data-theme="light"] .str.s3{background:#fdf3d6;color:#8a5d00}
+html[data-theme="light"] .str.s2,html[data-theme="light"] .r-weak{background:#fde9d6;color:#a5520c}
+html[data-theme="light"] .str.s1,html[data-theme="light"] .r-lag{background:#fde3e3;color:#b02a2a}
+html[data-theme="light"] .r-imp{background:#e0edfc;color:#1f5fa8} html[data-theme="light"] .r-bounce{background:#efe6fc;color:#6a3fb5}
+html[data-theme="light"] .r-neu{background:#efefef;color:#555}
+html[data-theme="light"] .chip.e{border-color:#e2bd93} html[data-theme="light"] .chip.s{color:#1f5fa8;border-color:#b8d0ee}
+html[data-theme="light"] .lb{border-bottom-color:#fff}
+.themebtn{display:inline-flex;align-items:center;gap:6px}
+
+/* toolbar + table */
+.toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{border:1px solid var(--line2);background:var(--panel);color:var(--muted);padding:8px 14px;border-radius:3px;font:inherit;font-weight:700;cursor:pointer}
+.tab.on{color:var(--accent);border-color:var(--accent-b);background:var(--accent-d)}
+.btn{border:1px solid var(--line2);background:var(--panel2);color:var(--text);padding:8px 12px;border-radius:3px;font:inherit;font-size:13px;cursor:pointer}
+.btn:hover,.tab:hover{border-color:var(--accent-b)}
+.tablecard{margin-top:10px;background:var(--panel);border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.tablecard.fs{position:fixed;inset:0;z-index:50;border-radius:0;margin:0;display:flex;flex-direction:column}
+.tablecard.fs .scroller{flex:1;max-height:none}
+.fsbar{display:none;justify-content:space-between;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line)}
+.tablecard.fs .fsbar{display:flex}
+.scroller{overflow:auto;max-height:78vh}
+table{border-collapse:separate;border-spacing:0;width:100%;min-width:1680px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top;text-align:left}
+th{position:sticky;top:0;z-index:3;background:#151517;color:var(--accent);border-bottom:1px solid #3a2e20;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;cursor:pointer;user-select:none;white-space:nowrap}
+th small{display:block;text-transform:none;letter-spacing:0;font-weight:500;color:var(--dim);font-size:10.5px}
+th.sorted{color:#f3dcc3;background:var(--accent-d)}
+tbody tr:hover td{background:var(--hover)}
+td{background:var(--panel)}
+.stk{position:sticky;left:0;z-index:2} th.stk{z-index:4}
+.stk2{position:sticky;left:42px;z-index:2} th.stk2{z-index:4}
+.stk3{position:sticky;left:116px;z-index:2;box-shadow:6px 0 8px -6px #000c} th.stk3{z-index:4}
+td.rankc{color:var(--muted);width:42px;min-width:42px;font-weight:700}
+td.strc,th.strc{width:74px;min-width:74px}
+.str{display:inline-block;padding:2px 8px;border-radius:3px;font-weight:700;font-size:12px;background:var(--chip);white-space:nowrap}
+.str.s5{background:#0b2414;color:#5eea94}.str.s4{background:#0f1f14;color:#9be3b4}.str.s3{background:#262108;color:#ffd166}.str.s2{background:#2a1706;color:#ffb066}.str.s1{background:#2a0f0f;color:#ff8a8a}
+.idc{min-width:150px}
+.idc b{font-size:15px;letter-spacing:.04em;color:var(--accent);font-family:var(--mono)}
+.idc a{color:var(--text)} .idc a:hover b{color:var(--accent)}
+.idc small{display:block}
+.big{font-weight:700;font-size:14px}
+.stocks{min-width:220px;max-width:280px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.chip{font-size:10.5px;padding:1px 6px;border-radius:2px;font-family:var(--mono);background:var(--chip);border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.chip.e{color:var(--accent);border-color:#3a2e20}.chip.s{color:#9cc9ff;border-color:#1f3550}
+.stocks .tag:first-child{margin-top:0}
+.stk-list{margin-top:7px;padding-top:6px;border-top:1px solid var(--line,rgba(255,255,255,.08))}
+.tag{font-size:9.5px;letter-spacing:.06em;color:var(--dim);font-weight:700;margin-top:5px;display:block}
+.cat{min-width:230px;max-width:300px;font-size:12.5px}
+.cat .ok{color:var(--green);font-weight:600}
+.earn{margin-top:5px;font-size:12px}
+.earn.soon{color:var(--amber);font-weight:700}
+.rot-b{display:inline-block;padding:3px 8px;border-radius:3px;font-size:12px;font-weight:700;white-space:nowrap;background:var(--chip)}
+.r-lead{background:#0b2414;color:#5eea94}.r-rest{background:#0f1f14;color:#9be3b4}.r-imp{background:#0c1d33;color:#8cc4ff}
+.r-bounce{background:#1e1430;color:#d0b0ff}.r-weak{background:#2a1706;color:#ffb066}.r-lag{background:#2a0f0f;color:#ff8a8a}.r-neu{background:#1a1a1a;color:#b5b5b5}
+.spark{display:flex;align-items:flex-end;gap:2px;height:22px;margin-top:4px}
+.spark span{width:5px;border-radius:0;background:#1f8f4c;opacity:.9}
+.spark span.n{background:#a33232}
+.chartc{min-width:200px;width:200px}
+.svgbox{display:block;width:176px;height:46px;margin-top:2px}
+.cfoot{display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-top:4px;width:176px}
+.cfoot small{font-size:11px;white-space:nowrap}
+td.pc,th.pc{min-width:92px}
+td.pc .big{font-size:15px}
+.rvmax{color:var(--purple)!important;font-weight:800}
+td small{display:block;margin-top:1px}
+td .big{display:block}
+.loading{padding:40px;text-align:center;color:var(--muted)}
+footer{margin-top:16px;color:var(--muted);font-size:12px;line-height:1.6}
+footer p{margin:4px 0}
+footer details{margin-top:10px;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:10px 12px}
+footer summary{cursor:pointer;color:var(--accent);font-weight:700}
+footer ul{margin:6px 0 0 18px;padding:0}
+.err{color:var(--red)}
+@media (max-width:900px){
+  .cards{grid-template-columns:repeat(2,1fr)}
+  h1{font-size:24px}
+  .status{align-items:flex-start}.meta{text-align:left}
+  .modes .note{margin-left:0}
+  .chartbox{height:280px}
+}
+@media (max-width:520px){
+  .wrap{padding:14px 10px 30px}
+  .card .val{font-size:16px}
+  .stk,.stk2{position:static}
+  .stk3{left:0}
+  .idc{min-width:118px}
+}
+/* ---- VN additions */
+.livebtn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--accent-b);background:var(--accent-d);color:var(--accent);
+  padding:7px 14px;border-radius:3px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.livebtn:hover{filter:brightness(1.15)}
+.hbtns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--accent-b);color:var(--text);
+  padding:10px 16px;border-radius:4px;font-size:13px;z-index:60;box-shadow:0 6px 24px #0008;display:none;max-width:92vw}
+.toast.on{display:block}
+.flowv{font-family:var(--mono);font-weight:700;font-size:14px;display:block}
+.lname small{display:block;color:var(--dim);font-size:10px}
+.code{font-family:var(--mono);color:var(--dim);font-size:11px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="kicker">Portfolio Rotation Dashboard · Việt Nam</div>
+      <h1>VN Sector Rotation</h1>
+      <p class="lede">19 ngành ICB cấp 2 · Performance tuyệt đối · RS vs VNINDEX · RVOL · Rotation · Dòng tiền chủ động</p>
+    </div>
+    <div class="status">
+      <div class="seg" id="themeSeg"><button data-theme="dark">🌙 Tối</button><button data-theme="light">☀️ Sáng</button></div>
+      <span id="badge" class="badge"><span class="dot"></span><span>Đang kết nối dữ liệu…</span></span>
+      <div id="meta" class="meta"></div>
+      <div class="hbtns"><button class="livebtn" id="liveBtn" title="Mở Claude để kéo dữ liệu FinLens mới nhất và cập nhật trang">⚡ Cập nhật live</button></div>
+    </div>
+  </header>
+
+  <div class="modes">
+    <div class="seg" id="modes">
+      <button data-mode="auto" class="on">Tự động</button>
+      <button data-mode="live">Trong phiên</button>
+      <button data-mode="eod">Cuối phiên</button>
+    </div>
+    <span class="note">Phiên HOSE 09:00–15:00 · tự hiển thị số trong phiên khi có bản cập nhật live</span>
+  </div>
+
+  <section class="cards" id="cards">
+    <div class="card"><div class="lbl">Dẫn dắt</div><div class="val">—</div><small>Đang tải…</small></div>
+    <div class="card"><div class="lbl">Yếu nhất</div><div class="val">—</div><small>Đang tải…</small></div>
+    <div class="card"><div class="lbl">VNINDEX</div><div class="val">—</div><small>Benchmark đang tải</small></div>
+    <div class="card"><div class="lbl">Cập nhật</div><div class="val">—</div><small>Đang tải…</small></div>
+  </section>
+
+  <section class="panel" id="rotPanel"></section>
+  <p class="explain" id="explain"></p>
+
+  <section class="panel" id="chartPanel">
+    <div class="ph">
+      <div><h2>Bản đồ performance ngành</h2><div class="sub" id="chartSub">15 phiên gần nhất</div></div>
+      <span class="pill acc" id="chartTag">ICB CẤP 2</span>
+    </div>
+    <div class="legend" id="legend"></div>
+    <div class="chartbox"><canvas id="chart"></canvas></div>
+    <div class="rule" id="chartNote"></div>
+    <div class="pager" id="pager"></div>
+  </section>
+
+  <section class="panel" id="leadPanel">
+    <div class="ph">
+      <div><h2>Bản đồ mã mạnh nhất trong ngành mạnh nhất</h2><div class="sub" id="leadSub">Trái → phải: ngành mạnh → yếu (theo hạng bảng) · trong cột: mã RS cao nhất ở trên cùng</div></div>
+      <div class="seg" id="leadMode"><button data-m="rs">RS Rating</button><button data-m="perf">Biến động giá</button></div>
+    </div>
+    <div class="lmapwrap"><div class="lmap" id="leadMap"></div></div>
+    <div class="rule" id="leadNote"></div>
+  </section>
+
+  <div class="toolbar">
+    <nav class="tabs"><button class="tab on" id="tabMain">ICB cấp 2 · 19</button></nav>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn" id="refresh" title="Tải lại file dữ liệu đang có trên trang">Tải lại</button>
+      <button class="btn" id="fullscreen">Toàn màn hình</button>
+    </div>
+  </div>
+
+  <section class="tablecard" id="tablecard">
+    <div class="fsbar"><b>ICB cấp 2</b><button class="btn" id="fsClose">Thoát toàn màn hình</button></div>
+    <div class="scroller"><div class="loading" id="tableBox">Đang lấy dữ liệu ngành…</div></div>
+  </section>
+
+  <footer>
+    <p>Nguồn dữ liệu: <b>FinLens MCP</b> — chỉ số ngành ICB cấp 2 (cap-weight, total-return do FinLens dựng), VNINDEX, bộ lọc cổ phiếu (RS 1–100), dòng tiền mua − bán chủ động theo ngành, giá trị giao dịch trong phiên. Dữ liệu do Claude kéo theo lịch và đẩy lên repo; trang tự tải lại mỗi 60 giây.</p>
+    <p id="coverage"></p>
+    <p>Catalyst được xác nhận khi RS 1W &gt; 0 và dòng tiền chủ động ròng 10 phiên của ngành &gt; 0. Không phải khuyến nghị đầu tư.</p>
+    <p id="errs" class="err"></p>
+    <details>
+      <summary>Phương pháp tính</summary>
+      <ul>
+        <li><b>Perf ngày</b> = đóng cửa chỉ số ngành / phiên trước − 1. <b>RS</b> = Perf ngành − Perf VNINDEX cùng khung (1D, 3D, 1W = 5 phiên, 1M = 21 phiên). Chỉ số ngành là total-return (cộng cổ tức) còn VNINDEX là price index, nên RS dài hạn hơi nghiêng có lợi cho ngành chia cổ tức cao.</li>
+        <li><b>Điểm</b> = 0,15 × RS ngày + 0,35 × RS 1W + 0,50 × RS 1M. Xếp hạng theo điểm; <b>Sức mạnh /5</b> chia theo vị trí xếp hạng (top 20% = 5/5 … đáy = 1/5).</li>
+        <li><b>Rotation</b>: RS 1W &gt; 0 &amp; RS 1M &gt; 0 → Leading mạnh (RS ngày &gt; 0) / Leading bền · nghỉ; RS 1W &gt; 0 &amp; RS 1M ≤ 0 → Improving ngắn hạn (RS ngày &gt; 0) / Trung tính; RS 1W ≤ 0 &amp; RS ngày &gt; 0 → Hồi kỹ thuật; còn lại → Weakening (RS 1M &gt; 0) / Lagging.</li>
+        <li><b>RS vs VNINDEX 10 phiên</b> = Perf 10 phiên ngành − VNINDEX; mũi tên so với 3 phiên trước.</li>
+        <li><b>RVOL</b> = khối lượng chỉ số ngành / TB 20 phiên trước. TB10 = trung bình 10 phiên, Δ5 = so với 5 phiên trước. Màu tím = RVOL cao nhất.</li>
+        <li><b>Rotation theo phiên</b>: ngành yếu nhất ≤ −1%, ngành mạnh nhất ≥ +0,5%, spread ≥ 2 điểm %.</li>
+        <li><b>Trong phiên (live)</b>: chỉ số ngành EOD chỉ có sau phiên, nên Perf trong phiên là <i>ước tính</i> = trung bình % giá các mã trong rổ thanh khoản FinLens (~219 mã) thuộc ngành, trọng số theo GTGD bình quân. RS live = Perf ước tính − VNINDEX trong phiên.</li>
+        <li><b>Bản đồ leader</b>: RS Rating 1–100 của FinLens cho từng mã (rổ thanh khoản ~219 mã); cột lấy mã RS ≥ 60 (tối đa 5, ít nhất 1). Số sau là RS 1D = % giá − VNINDEX.</li>
+        <li><b>Dòng tiền chủ động 10 phiên</b> = tổng (mua − bán chủ động) các ngành ICB cấp 4 thuộc ngành cấp 2, chỉ gồm các ngành cấp 4 nằm trong top vào/ra của FinLens (≤ 40 ngành). <b>GTGD</b> = tỷ trọng giá trị khớp lệnh của ngành trong phiên và thay đổi so với phiên trước.</li>
+      </ul>
+    </details>
+  </footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+"use strict";
+const DATA_URL = "data/rotation.json";
+const REPO = "bachtranprivate2025-droid/vn-sector-rotation-claude";
+const LIVE_PROMPT = `Cập nhật VN Sector Rotation ngay (live): làm đúng theo file UPDATE.md trong repo GitHub ${REPO} — kéo dữ liệu FinLens mới nhất, chạy scripts/build_vn.py rồi commit & push lên nhánh main.`;
+const PAGE = 6;
+const COLORS_D = ["#e6b07a", "#6aaee8", "#5fcf8f", "#b99ae6", "#e88aa3", "#d9d9d9"];
+const COLORS_L = ["#c0661a", "#1f6fc4", "#178a4a", "#7c4fc9", "#c2416b", "#55555c"];
+const isLight = () => document.documentElement.dataset.theme === "light";
+const TH = () => isLight()
+  ? { grid: "#ebe6de", zero: "#d8b98f", tick: "#6b6b72", tipBg: "#ffffff", tipBd: "#e2bd93", tipTitle: "#a8631f", tipBody: "#1c1c1f",
+      up: "#12a05a", dn: "#d63c3c", base: "#9a9aa2", lo: "#c9c9cf", max: "#8b5cf6" }
+  : { grid: "#1e1e22", zero: "#4a3a28", tick: "#9b9b9b", tipBg: "#111113", tipBd: "#5c4630", tipTitle: "#e6b07a", tipBody: "#ececec",
+      up: "#5fd3a5", dn: "#ef6a6a", base: "#6b6b72", lo: "#6b6b72", max: "#b77cff" };
+let COLORS = COLORS_D;
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+};
+const S = { data: null, mode: store.get("vnrot.mode", "auto"), sortKey: null, sortDir: -1, page: 0,
+            leadMode: store.get("vnrot.lead", "rs"), chart: null, loadedAt: null, error: null };
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// ---------- formatting (vi-VN)
+const nf = (d) => new Intl.NumberFormat("vi-VN", { minimumFractionDigits: d, maximumFractionDigits: d });
+const NF = [nf(0), nf(1), nf(2)];
+const sign = (v) => (v > 0 ? "+" : v < 0 ? "−" : "");
+const isNum = (v) => typeof v === "number" && isFinite(v);
+const fp = (v, d = 2) => (isNum(v) ? sign(v) + NF[d].format(Math.abs(v)) + "%" : "N/A");
+const fn = (v, d = 2) => (isNum(v) ? sign(v) + NF[d].format(Math.abs(v)) : "N/A");
+const fx = (v) => (isNum(v) ? NF[2].format(v) + "×" : "N/A");
+const fb = (v) => (isNum(v) ? sign(v) + NF[Math.abs(v) >= 100 ? 0 : 1].format(Math.abs(v)) + " tỷ" : "N/A");
+const cls = (v) => (!isNum(v) ? "flat" : v > 0 ? "pos" : v < 0 ? "neg" : "flat");
+const dmy = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : "—");
+const vnTime = (d) => new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
+const vnStamp = (iso) => { if (!iso) return "—"; const d = new Date(iso); return `${vnTime(d)} ${new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit" }).format(d)}`; };
+const hhmm = (s) => (s && s.length >= 16 ? s.slice(11, 16) : s || "—");
+const vnDate = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
+
+// ---------- state helpers
+function liveView() {
+  const d = S.data; if (!d) return false;
+  const has = !!(d.live && d.live.active && d.live.coverage > 0);
+  if (S.mode === "eod") return false;
+  return has; // auto + live: dùng số trong phiên khi bản cập nhật có
+}
+const rows = () => (S.data ? S.data.main || [] : []);
+const preOf = (x) => x.pre || { status: "none" };
+function renderModeNote() {
+  const d = S.data, el = document.querySelector(".modes .note"); if (!d || !el) return;
+  const wd = new Date().toLocaleDateString("en-US", { timeZone: "Asia/Ho_Chi_Minh", weekday: "short" });
+  let t = "Phiên HOSE 09:00–15:00 · tự hiển thị số trong phiên khi có bản cập nhật live";
+  if (S.mode === "live" && !liveView()) t = `⚠ Chưa có số trong phiên mới hơn phiên ${dmy(d.asOf)} → bấm “⚡ Cập nhật live” để kéo dữ liệu FinLens`;
+  else if (wd === "Sat" || wd === "Sun") t = `Cuối tuần · dữ liệu giữ phiên ${dmy(d.asOf)}`;
+  el.textContent = t;
+}
+
+// ---------- header
+function renderHeader() {
+  const d = S.data, b = $("badge"); if (!d) return;
+  const ageMin = (Date.now() - new Date(d.updatedAt).getTime()) / 60000;
+  let c = "badge done", txt = "Phiên đã hoàn tất";
+  if (d.session === "regular") { c = "badge live"; txt = `Trong phiên · số liệu ${hhmm(d.live.asOf)}`; }
+  else if (d.session === "closing") { c = "badge live"; txt = "Đã đóng cửa · chờ chỉ số ngành EOD"; }
+  if (d.session === "regular" && ageMin > 90) { c = "badge warn"; txt += ` · trễ ${Math.round(ageMin)} phút`; }
+  b.className = c; b.innerHTML = `<span class="dot"></span><span>${esc(txt)}</span>`;
+  $("meta").textContent = d.live && d.live.active
+    ? `Trong phiên ${dmy(d.live.date)} · chỉ số ngành EOD ${dmy(d.asOf)} · cập nhật ${vnStamp(d.updatedAt)}`
+    : `Phiên ${dmy(d.asOf)} · cập nhật ${vnStamp(d.updatedAt)}`;
+  document.querySelectorAll("#modes button").forEach((x) => x.classList.toggle("on", x.dataset.mode === S.mode));
+  renderModeNote();
+}
+
+// ---------- summary cards
+function card(lbl, val, sub, tone) {
+  return `<div class="card"><div class="lbl">${esc(lbl)}</div><div class="val ${tone || ""}">${val}</div><small>${sub}</small></div>`;
+}
+function renderCards() {
+  const d = S.data; if (!d) return;
+  const r = rows(), live = liveView(), html = [];
+  if (live) {
+    const v = r.filter((x) => isNum(preOf(x).rs)).sort((a, b) => b.pre.rs - a.pre.rs);
+    html.push(card("Dẫn dắt trong phiên", v.slice(0, 3).map((x) => x.ticker).join(" · ") || "—", "Xếp theo RS ước tính vs VNINDEX", "g"));
+    html.push(card("Yếu nhất trong phiên", v.slice(-3).reverse().map((x) => x.ticker).join(" · ") || "—", "Chỉ xếp ngành có số ước tính", "r"));
+    const bq = d.live.benchmark || {};
+    html.push(card("VNINDEX trong phiên", isNum(bq.perf) ? `<span class="${cls(bq.perf)}">${fp(bq.perf)}</span>` : "N/A",
+      `${isNum(bq.price) ? NF[2].format(bq.price) + " điểm · " : ""}dữ liệu ${hhmm(bq.asOf)}`));
+  } else {
+    const v = r.filter((x) => isNum(x.rank)).sort((a, b) => a.rank - b.rank);
+    html.push(card("Dẫn dắt", v.slice(0, 3).map((x) => x.ticker).join(" · ") || "—", "Ưu tiên RS 1W và 1M (điểm RS đa khung)", "g"));
+    html.push(card("Yếu nhất", v.slice(-3).reverse().map((x) => x.ticker).join(" · ") || "—", "RS đa khung thấp nhất", "r"));
+    const bm = d.benchmark;
+    html.push(card("VNINDEX", `<span class="${cls(bm.perfD)}">${fp(bm.perfD)}</span>`, `1W ${fp(bm.perfW)} · 1M ${fp(bm.perfM)} · ${NF[2].format(bm.price)} điểm`));
+  }
+  html.push(card("Cập nhật", vnStamp(d.updatedAt), "Claude kéo FinLens 10:40 · 11:40 · 14:40 · 15:40 (T2–T6) · bấm ⚡ để cập nhật ngay"));
+  $("cards").innerHTML = html.join("");
+}
+
+// ---------- rotation panel
+function renderRotation() {
+  const d = S.data, p = $("rotPanel"); if (!d) return;
+  const total = rows().length;
+  if (liveView()) {
+    const lv = d.live, rot = lv.rotations, ok = rot && rot.confirmed;
+    const body = rot
+      ? `<div class="callout ${ok ? "ok" : ""}">${ok ? "Rotation trong phiên" : "Chưa đạt ngưỡng rotation"}: <b class="neg">${esc(rot.from)} ${fp(rot.fromPerf)}</b> → <b class="pos">${esc(rot.to)} ${fp(rot.toPerf)}</b> · spread ${NF[2].format(rot.spread)} điểm %</div>`
+      : `<div class="callout">Chưa đủ số trong phiên để xét rotation.</div>`;
+    p.innerHTML = `<div class="ph"><div><h2>Rotation trong phiên · ICB cấp 2</h2>
+      <div class="sub">${dmy(lv.date)} · dữ liệu ${hhmm(lv.asOf)} · ${lv.coverage}/${total} ngành có số ước tính</div></div>
+      <span class="pill ${ok ? "ok" : "wait"}">${ok ? "Đã xác nhận" : "Đang hình thành"}</span></div>${body}
+      <div class="rule">Perf trong phiên = trung bình % giá các mã thanh khoản của ngành (trọng số GTGD). Ngành nguồn ≤ −1%, đích ≥ +0,5%, spread ≥ 2 điểm %. Tín hiệu tạm thời.</div>`;
+    $("explain").textContent = `Perf hôm nay và điểm LIVE trên chart là ước tính trong phiên. Sức mạnh /5, RS vs VNINDEX, RVOL và Rotation vẫn là bối cảnh chỉ số ngành EOD đến ${dmy(d.asOf)}.`;
+    $("explain").style.display = "";
+  } else {
+    const list = d.dailyRotations || [], latest = list[0];
+    p.innerHTML = `<div class="ph"><div><h2>Rotation theo phiên · ICB cấp 2</h2>
+      <div class="sub">${list.length} phiên gần nhất · ngành yếu nhất → mạnh nhất trong ngày</div></div>
+      <span class="pill ${latest && latest.confirmed ? "ok" : "wait"}">${latest ? (latest.confirmed ? "Phiên gần nhất: xác nhận" : "Phiên gần nhất: chưa đạt") : "—"}</span></div>
+      <div class="rotlist">${list.map((r) => `<div class="rot"><span class="d">${r.date.slice(8, 10)}/${r.date.slice(5, 7)}</span>
+        <span><b class="neg">${esc(r.from)}</b> <small>${fp(r.fromPerf)}</small> → <b class="pos">${esc(r.to)}</b> <small>${fp(r.toPerf)}</small></span>
+        <span class="pill ${r.confirmed ? "ok" : "no"}" title="spread ${NF[2].format(r.spread)} điểm %">${r.confirmed ? "✓" : "✗"} ${NF[1].format(r.spread)}</span></div>`).join("")}</div>
+      <div class="rule">Xác nhận khi ngành nguồn ≤ −1%, ngành đích ≥ +0,5% và spread ≥ 2 điểm % trong cùng phiên.</div>`;
+    $("explain").style.display = "none";
+  }
+}
+
+// ---------- chart
+function chartSeries() {
+  const live = liveView();
+  return rows().filter((x) => Array.isArray(x.perf15) && x.perf15.length).map((x) => {
+    const last = x.perf15[x.perf15.length - 1], q = preOf(x);
+    const pt = live && isNum(q.perf) && isNum(last) ? ((1 + last / 100) * (1 + q.perf / 100) - 1) * 100 : null;
+    return { t: x.ticker, vals: x.perf15, pre: pt, latest: pt ?? last, labels: x.dates15 };
+  });
+}
+function pagesOf(series) {
+  const s = series.slice().sort((a, b) => b.latest - a.latest);
+  if (s.length <= PAGE) return [s];
+  const first = s.slice(0, PAGE - 1).concat([s[s.length - 1]]);
+  const rest = s.slice(PAGE - 1, s.length - 1);
+  const out = [first];
+  for (let i = 0; i < rest.length; i += PAGE) out.push(rest.slice(i, i + PAGE));
+  return out;
+}
+function renderChart() {
+  const d = S.data;
+  if (!d || typeof Chart === "undefined") { if (typeof Chart === "undefined") $("chartNote").textContent = "Không tải được Chart.js (kiểm tra kết nối)."; return; }
+  const live = liveView(), T = TH();
+  COLORS = isLight() ? COLORS_L : COLORS_D;
+  const series = chartSeries(); if (!series.length) return;
+  const pages = pagesOf(series);
+  if (S.page >= pages.length) S.page = 0;
+  const cur = pages[S.page];
+  const labels = series[0].labels.slice();
+  if (live) labels.push(`${dmy(d.live.date).slice(0, 5)} LIVE`);
+  $("chartSub").textContent = live
+    ? "15 phiên + điểm LIVE hôm nay · đoạn nét đứt là ước tính trong phiên"
+    : `15 phiên đến ${dmy(d.asOf)} · performance lũy kế từ phiên đầu`;
+  $("legend").innerHTML = cur.map((s, i) => `<span class="lg"><i style="background:${COLORS[i]}"></i><b>${esc(s.t)}</b> <span class="${cls(s.latest)} num">${fp(s.latest)}</span></span>`).join("") +
+    `<span class="lg"><i style="background:${T.base}"></i><b>VNINDEX</b> <span class="${cls(d.benchmark.perf15.at(-1))} num">${fp(d.benchmark.perf15.at(-1))}</span></span>`;
+  $("chartNote").textContent = `Trang ${S.page + 1}/${pages.length}: trang đầu gồm 5 ngành mạnh nhất + ngành yếu nhất · đường xám nét đứt = VNINDEX.`;
+  const datasets = cur.map((s, i) => ({
+    label: s.t, data: live ? s.vals.concat([s.pre]) : s.vals,
+    borderColor: COLORS[i], backgroundColor: COLORS[i], borderWidth: 2, tension: 0.3,
+    pointRadius: (c) => (live && c.dataIndex === labels.length - 1 ? 4 : 0), pointHoverRadius: 4, spanGaps: false,
+    segment: { borderDash: (c) => (live && c.p1DataIndex === labels.length - 1 ? [5, 4] : undefined) },
+  }));
+  const bm = d.benchmark.perf15.slice();
+  if (live) { const lb = d.live.benchmark.perf; bm.push(isNum(lb) ? ((1 + bm.at(-1) / 100) * (1 + lb / 100) - 1) * 100 : null); }
+  datasets.push({ label: "VNINDEX", data: bm, borderColor: T.base, backgroundColor: T.base, borderWidth: 1.5, borderDash: [4, 4], tension: 0.3, pointRadius: 0 });
+  const opts = {
+    responsive: true, maintainAspectRatio: false, animation: false,
+    interaction: { mode: "index", intersect: false },
+    plugins: { legend: { display: false },
+      tooltip: { backgroundColor: T.tipBg, borderColor: T.tipBd, borderWidth: 1, titleColor: T.tipTitle, bodyColor: T.tipBody, titleFont: { family: "monospace" }, bodyFont: { family: "monospace" },
+        callbacks: { label: (c) => ` ${c.dataset.label}: ${fp(c.parsed.y)}` } } },
+    scales: {
+      x: { grid: { color: T.grid }, ticks: { color: T.tick, font: { size: 11, family: "monospace" }, maxRotation: 0, autoSkip: true } },
+      y: { position: "right", grid: { color: (c) => (c.tick.value === 0 ? T.zero : T.grid) },
+           ticks: { color: T.tick, font: { size: 11, family: "monospace" }, callback: (v) => fp(v, 0) } },
+    },
+  };
+  if (S.chart && S.chartTheme !== isLight()) { S.chart.destroy(); S.chart = null; }
+  S.chartTheme = isLight();
+  if (S.chart) { S.chart.data.labels = labels; S.chart.data.datasets = datasets; S.chart.update(); }
+  else S.chart = new Chart($("chart"), { type: "line", data: { labels, datasets }, options: opts });
+  $("pager").innerHTML = `<button data-p="prev" ${S.page === 0 ? "disabled" : ""}>‹</button>` +
+    pages.map((_, i) => `<button data-p="${i}" class="${i === S.page ? "on" : ""}">${i + 1}</button>`).join("") +
+    `<button data-p="next" ${S.page === pages.length - 1 ? "disabled" : ""}>›</button>`;
+}
+
+// ---------- table
+const ROT_CLS = { "Leading mạnh": "r-lead", "Leading bền / nghỉ": "r-rest", "Improving ngắn hạn": "r-imp",
+  "Hồi kỹ thuật": "r-bounce", "Weakening": "r-weak", "Lagging": "r-lag", "Trung tính": "r-neu" };
+const STR_ICON = { 5: "🟩", 4: "🟢", 3: "🟨", 2: "🟧", 1: "🟥" };
+const todayPerf = (x, live) => (live ? preOf(x).perf : x.perfD);
+function cols(live) {
+  return [
+    { k: "rank", h: "#", cls: "stk rankc", sort: (x) => -(x.rank ?? 999) },
+    { k: "strength", h: "Sức mạnh", cls: "stk2 strc", sort: (x) => x.strength ?? -1 },
+    { k: "ticker", h: "Ngành", s: "ICB cấp 2", cls: "stk3 idc", sort: (x) => x.ticker, str: true },
+    { k: "today", h: "Perf ngày", s: live ? "ước tính trong phiên" : "vs đóng cửa trước", cls: "pc", sort: (x) => todayPerf(x, live) },
+    { k: "p3", h: "Perf 3D", cls: "pc", sort: (x) => x.perf3D },
+    { k: "pw", h: "Perf 1W", cls: "pc", sort: (x) => x.perfW },
+    { k: "pm", h: "Perf 1M", cls: "pc", sort: (x) => x.perfM },
+    { k: "rs10", h: "RS vs VNINDEX", s: "10 phiên", cls: "chartc", sort: (x) => (x.rs10 || [])[9] },
+    { k: "rvol", h: "Relative RVOL", s: "10 phiên · tím = mạnh nhất", cls: "chartc", sort: (x) => x.rvol },
+    { k: "rot", h: "Rotation", sort: (x) => x.rotation, str: true },
+    { k: "flow", h: "Dòng tiền", s: "chủ động 10 phiên · GTGD phiên", cls: "pc", sort: (x) => x.flow10 },
+    { k: "stocks", h: "Mã đại diện", s: "vốn hóa lớn trong ngành", cls: "stocks", nosort: true },
+    { k: "cat", h: "Catalyst", s: "RS 1W + dòng tiền", cls: "cat", sort: (x) => (x.catalystConfirmed ? 1 : 0) },
+  ];
+}
+const SW = 176, SH = 46;
+function lineSpark(arr, labels) {
+  const pts = (arr || []).map((v, i) => [i, v]).filter((p) => isNum(p[1]));
+  if (pts.length < 2) return `<div class="svgbox"></div>`;
+  const n = arr.length, vals = pts.map((p) => p[1]);
+  let lo = Math.min(0, ...vals), hi = Math.max(0, ...vals); if (hi - lo < 1e-9) hi = lo + 1;
+  const px = (i) => 3 + (i / (n - 1)) * (SW - 6), py = (v) => 4 + (1 - (v - lo) / (hi - lo)) * (SH - 8);
+  const T = TH(), last = vals[vals.length - 1], col = last >= 0 ? T.up : T.dn;
+  const line = pts.map((p) => `${px(p[0]).toFixed(1)},${py(p[1]).toFixed(1)}`).join(" ");
+  const y0 = py(0).toFixed(1);
+  const area = `${px(pts[0][0]).toFixed(1)},${y0} ${line} ${px(pts[pts.length - 1][0]).toFixed(1)},${y0}`;
+  const dots = pts.map((p) => `<circle cx="${px(p[0]).toFixed(1)}" cy="${py(p[1]).toFixed(1)}" r="2.2" fill="${col}"><title>${esc((labels || [])[p[0]] || "")} ${fp(p[1])}</title></circle>`).join("");
+  return `<svg class="svgbox" viewBox="0 0 ${SW} ${SH}" preserveAspectRatio="none"><line x1="0" x2="${SW}" y1="${y0}" y2="${y0}" stroke="${T.base}" stroke-dasharray="3 3" stroke-width="1"/><polygon points="${area}" fill="${col}" fill-opacity=".14"/><polyline points="${line}" fill="none" stroke="${col}" stroke-width="1.8" stroke-linejoin="round"/>${dots}</svg>`;
+}
+function barSpark(arr, labels) {
+  const a = arr || [], vals = a.filter(isNum);
+  if (!vals.length) return `<div class="svgbox"></div>`;
+  const T = TH(), hi = Math.max(1.2, ...vals), mx = Math.max(...vals), n = a.length, bw = (SW - 4) / n;
+  const py = (v) => SH - 2 - (v / hi) * (SH - 6), y1 = py(1).toFixed(1);
+  const bars = a.map((v, i) => {
+    if (!isNum(v)) return "";
+    const c = v === mx ? T.max : v >= 1 ? T.up : T.lo, y = py(v);
+    return `<rect x="${(2 + i * bw + 1.5).toFixed(1)}" y="${y.toFixed(1)}" width="${(bw - 3).toFixed(1)}" height="${(SH - 2 - y).toFixed(1)}" fill="${c}" rx="1"><title>${esc((labels || [])[i] || "")} ${fx(v)}</title></rect>`;
+  }).join("");
+  return `<svg class="svgbox" viewBox="0 0 ${SW} ${SH}" preserveAspectRatio="none">${bars}<line x1="0" x2="${SW}" y1="${y1}" y2="${y1}" stroke="${T.base}" stroke-dasharray="3 3" stroke-width="1"/></svg>`;
+}
+const tvUrl = (ex, t) => `https://www.tradingview.com/chart/?symbol=${encodeURIComponent((ex ? ex + ":" : "") + t)}`;
+function cell(c, x, ctx) {
+  switch (c.k) {
+    case "rank": return ctx.i + 1;
+    case "strength": return isNum(x.strength) ? `<span class="str s${x.strength}">${STR_ICON[x.strength]} ${x.strength}/5</span>` : "—";
+    case "ticker": return `<b>${esc(x.ticker)}</b> <span class="code">${esc(x.code)}</span><small>${esc(x.name)}</small><small>Điểm <span class="num">${fn(x.score)}</span></small>`;
+    case "today": {
+      if (ctx.live) {
+        const q = preOf(x);
+        if (!isNum(q.perf)) return `<span class="flat big">N/A</span><small>Chưa có mã trong rổ</small>`;
+        return `<span class="big num ${cls(q.perf)}">${fp(q.perf)}</span><small>RS <span class="${cls(q.rs)}">${fp(q.rs)}</span> · ${q.n} mã</small><small>EOD ${dmy(S.data.asOf).slice(0, 5)}: ${fp(x.perfD)}</small>`;
+      }
+      return `<span class="big num ${cls(x.perfD)}">${fp(x.perfD)}</span><small>RS ${fp(x.rsD)}</small>`;
+    }
+    case "p3": return `<span class="big num ${cls(x.perf3D)}">${fp(x.perf3D)}</span><small>RS ${fp(x.rs3D)}</small>`;
+    case "pw": return `<span class="big num ${cls(x.perfW)}">${fp(x.perfW)}</span><small>RS ${fp(x.rsW)}</small>`;
+    case "pm": return `<span class="big num ${cls(x.perfM)}">${fp(x.perfM)}</span><small>RS ${fp(x.rsM)}</small>`;
+    case "rs10": {
+      const r = x.rs10 || [], last = r[r.length - 1], up = x.rsTrend === "up";
+      return `${lineSpark(r, x.dates10)}<div class="cfoot"><span class="big num ${cls(last)}">${fp(last)}</span><small>10 phiên · ${up ? "↑ mạnh dần" : "↓ yếu dần"}</small></div>`;
+    }
+    case "rvol": {
+      const r10 = x.rvol10 || [], r = r10.filter(isNum);
+      const avg = r.length ? r.reduce((a, b) => a + b, 0) / r.length : null;
+      const d5 = isNum(r10[9]) && isNum(r10[4]) && r10[4] ? (r10[9] / r10[4] - 1) * 100 : null;
+      return `${barSpark(r10, x.dates10)}<div class="cfoot"><span class="big num ${x.rvol === ctx.maxRvol ? "rvmax" : isNum(x.rvol) && x.rvol >= 1 ? "pos" : ""}">${fx(x.rvol)}</span><small>TB10 ${fx(avg)} · Δ5 ${fp(d5, 0)}</small></div>`;
+    }
+    case "rot": return `<span class="rot-b ${ROT_CLS[x.rotation] || "r-neu"}">${esc(x.rotation)}</span>`;
+    case "flow": {
+      const it = x.intraday;
+      const parts = (x.flowParts || []).map((p) => `${p.icb}: ${fb(p.net)}`).join("\n");
+      return `<span class="flowv ${cls(x.flow10)}" title="${esc(parts || "Ngành cấp 4 không nằm trong top vào/ra")}">${isNum(x.flow10) ? fb(x.flow10) : "—"}</span><small>${(x.flowParts || []).length} ngành cấp 4</small>` +
+        (it ? `<small>GTGD ${NF[1].format(it.share)}% · <span class="${cls(it.shareVsPrev)}">${fn(it.shareVsPrev, 1)} đ%</span></small>` : "");
+    }
+    case "stocks": {
+      const lead = (x.leaders || []).slice(0, 3).map((r) => `<a class="chip s" href="${tvUrl(r.ex, r.t)}" target="_blank" rel="noopener">${esc(r.t)} ${isNum(r.rating) ? r.rating : ""}</a>`).join("");
+      return `<span class="tag">VỐN HÓA LỚN</span><div>${esc(x.stocks)}</div>${lead ? `<span class="tag">RS CAO NHẤT</span><div class="chips">${lead}</div>` : ""}`;
+    }
+    case "cat": {
+      const txt = esc(x.catalyst || "");
+      return x.catalystConfirmed ? txt.replace(/^RS \+ dòng tiền xác nhận:/, '<span class="ok">RS + dòng tiền xác nhận:</span>') : txt;
+    }
+  }
+  return "";
+}
+function renderTable() {
+  const d = S.data; if (!d) return;
+  const live = liveView(), C = cols(live);
+  let key = S.sortKey, dir = S.sortDir;
+  if (!key || !C.find((c) => c.k === key)) { key = "rank"; dir = -1; }
+  const col = C.find((c) => c.k === key);
+  const list = rows().slice().sort((a, b) => {
+    const va = col.sort(a), vb = col.sort(b);
+    const na = va == null || (typeof va === "number" && !isFinite(va)), nb = vb == null || (typeof vb === "number" && !isFinite(vb));
+    if (na && nb) return (a.rank ?? 99) - (b.rank ?? 99);
+    if (na) return 1; if (nb) return -1;
+    const cmp = col.str ? String(va).localeCompare(String(vb), "vi") : vb - va;
+    return cmp * (dir === -1 ? 1 : -1);
+  });
+  const maxRvol = Math.max(...rows().map((x) => (isNum(x.rvol) ? x.rvol : -1)));
+  const head = C.map((c) => `<th class="${c.cls || ""} ${c.k === key ? "sorted" : ""}" data-k="${c.nosort ? "" : c.k}">${c.h}${c.k === key ? (dir === -1 ? " ↓" : " ↑") : ""}${c.s ? `<small>${c.s}</small>` : ""}</th>`).join("");
+  const body = list.map((x, i) => `<tr>${C.map((c) => `<td class="${c.cls || ""}">${cell(c, x, { i, maxRvol, live })}</td>`).join("")}</tr>`).join("");
+  const box = document.querySelector("#tablecard .scroller");
+  const sx = box.scrollLeft, sy = box.scrollTop;
+  box.innerHTML = `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+  box.scrollLeft = sx; box.scrollTop = sy;
+  $("tabMain").textContent = `ICB cấp 2 · ${d.main.length}`;
+}
+
+function renderFooter() {
+  const d = S.data; if (!d) return;
+  const fm = d.flowMeta || {}, im = d.intradayMeta || {};
+  $("coverage").textContent = `Bộ lọc FinLens: ${d.screenerRows || 0} mã (phiên ${dmy(d.screenerAsOf)}). ` +
+    `Dòng tiền chủ động: ${fm.rows || 0} ngành cấp 4, ${dmy(fm.from)} → ${dmy(fm.to)}. ` +
+    `GTGD trong phiên: ${dmy(im.sessionDate)} lúc ${hhmm(im.asOf)}${isNum(im.totalBil) ? ` · tổng ${NF[0].format(im.totalBil)} tỷ` : ""}. ` +
+    `Lần kéo dữ liệu: ${vnStamp(d.fetchedAt)}.`;
+  $("errs").textContent = d.errors && d.errors.length ? `⚠ ${d.errors.length} lỗi ở lần cập nhật gần nhất: ${d.errors.slice(0, 4).join(" | ")}` : "";
+}
+
+// ---------- leader map
+const LEAD_MIN = 60, LEAD_MAX = 5;
+function shade(hex, k) {
+  const n = parseInt(String(hex || "#444444").slice(1), 16), f = (c) => Math.round(c + (255 - c) * k);
+  return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
+}
+function renderLeaders() {
+  const d = S.data; if (!d) return;
+  const live = liveView(), m = S.leadMode;
+  document.querySelectorAll("#leadMode button").forEach((b) => b.classList.toggle("on", b.dataset.m === m));
+  const byNum = (f) => (a, b) => (isNum(f(b)) ? f(b) : -1e9) - (isNum(f(a)) ? f(a) : -1e9);
+  const lp = (r) => r.perfD, lrt = (r) => r.rating;
+  const secs = rows().filter((x) => Array.isArray(x.leaders) && x.leaders.length).map((x) => {
+    let st;
+    if (m === "perf") st = x.leaders.slice().sort(byNum(lp)).slice(0, LEAD_MAX);
+    else { const all = x.leaders.slice().sort(byNum(lrt)); st = all.filter((r) => lrt(r) >= LEAD_MIN).slice(0, LEAD_MAX); if (!st.length) st = all.slice(0, 1); }
+    return { x, st, key: m === "perf" ? todayPerf(x, live) : x.score };
+  }).sort((a, b) => (isNum(b.key) ? b.key : -1e9) - (isNum(a.key) ? a.key : -1e9));
+  if (!secs.length) { $("leadMap").innerHTML = `<div class="lempty">Chưa có dữ liệu leader — đợi lần cập nhật kế tiếp.</div>`; return; }
+  $("leadMap").style.setProperty("--n", secs.length);
+  $("leadMap").innerHTML = secs.map(({ x, st, key }) => {
+    const head = m === "perf"
+      ? `<div class="lhead ${cls(key)}">${fp(key)}<small>${live ? "trong phiên" : "phiên " + dmy(d.asOf).slice(0, 5)}</small></div>`
+      : `<div class="lhead ${cls(key)}">#${x.rank ?? "–"} · ${fn(key)}<small>${isNum(x.strength) ? x.strength + "/5 · " : ""}RS 1D ${fp(live ? preOf(x).rs : x.rsD, 1)}</small></div>`;
+    const blocks = st.map((r, i) => `<a class="lb" style="background:${shade(x.color, i * 0.075)}" href="${tvUrl(r.ex, r.t)}" target="_blank" rel="noopener" title="${esc(r.t)} · ${esc(r.ex)} · giá ${isNum(r.close) ? NF[2].format(r.close) : "N/A"} · 1M ${fp(r.perfM)} · GTGD TB ${isNum(r.val) ? NF[1].format(r.val) : "N/A"} tỷ">` +
+      `<b>${esc(r.t)}</b><span class="lp ${cls(lp(r))}">${fp(lp(r), 1)}</span><span class="lr">RS ${isNum(lrt(r)) ? lrt(r) : "–"} · ${fp(r.rsD, 1)}</span></a>`).join("");
+    return `<div class="lcol">${head}${blocks}<div class="lname"><b>${esc(x.ticker)}</b>${esc(x.name)}<small>${x.leaderCount || 0} mã trong rổ</small></div></div>`;
+  }).join("");
+  $("leadNote").innerHTML = m === "perf"
+    ? `Biến động giá: ngành xếp theo Perf ${live ? "trong phiên (ước tính)" : "phiên gần nhất"}, trong cột xếp theo % giá (tối đa ${LEAD_MAX} mã). Giá mã theo bộ lọc FinLens phiên ${dmy(d.screenerAsOf)}.`
+    : `RS Rating 1–100 của FinLens trên rổ thanh khoản ~219 mã; số sau là RS 1D (% giá − VNINDEX). Ngành xếp theo đúng hạng ở bảng (điểm = 0,15·RS ngày + 0,35·RS 1W + 0,5·RS 1M); mỗi cột lấy mã RS ≥ ${LEAD_MIN} (tối đa ${LEAD_MAX}, ít nhất 1). Bấm vào ô để mở chart TradingView.`;
+}
+
+function renderAll() {
+  if (!S.data) return;
+  renderHeader(); renderCards(); renderRotation(); renderChart(); renderLeaders(); renderTable(); renderFooter();
+}
+
+// ---------- data
+async function load() {
+  try {
+    const r = await fetch(`${DATA_URL}?t=${Date.now()}`, { cache: "no-store" });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    S.data = await r.json(); S.loadedAt = new Date(); S.error = null;
+    renderAll();
+  } catch (e) {
+    S.error = e;
+    if (!S.data) {
+      $("tableBox") && ($("tableBox").textContent = "Chưa có dữ liệu. Nếu repo vừa tạo, đợi GitHub Actions deploy (~2 phút) rồi tải lại.");
+      $("badge").innerHTML = `<span class="dot"></span><span>Không tải được dữ liệu</span>`; $("badge").className = "badge warn";
+    }
+  }
+}
+function toast(msg, ms = 6000) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("on");
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("on"), ms);
+}
+
+// ---------- events
+$("modes").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  S.mode = b.dataset.mode; store.set("vnrot.mode", S.mode); S.sortKey = null; S.page = 0; renderAll();
+});
+$("pager").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b || b.disabled) return;
+  const p = b.dataset.p; S.page = p === "prev" ? S.page - 1 : p === "next" ? S.page + 1 : +p; renderChart();
+});
+$("tablecard").addEventListener("click", (e) => {
+  const th = e.target.closest("th"); if (!th || !th.dataset.k) return;
+  const k = th.dataset.k, curKey = S.sortKey || "rank";
+  if (curKey === k) S.sortDir = -S.sortDir; else { S.sortKey = k; S.sortDir = -1; }
+  S.sortKey = k; renderTable();
+});
+$("leadMode").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  S.leadMode = b.dataset.m; store.set("vnrot.lead", S.leadMode); renderLeaders();
+});
+function applyTheme(t) {
+  document.documentElement.dataset.theme = t; store.set("rot.theme", t);
+  document.querySelectorAll("#themeSeg button").forEach((b) => b.classList.toggle("on", b.dataset.theme === t));
+  renderAll();
+}
+$("themeSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) applyTheme(b.dataset.theme); });
+document.querySelectorAll("#themeSeg button").forEach((b) => b.classList.toggle("on", b.dataset.theme === (document.documentElement.dataset.theme || "dark")));
+$("refresh").addEventListener("click", () => { load(); toast("Đã tải lại dữ liệu đang có trên trang.", 2500); });
+$("liveBtn").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(LIVE_PROMPT); } catch (e) {}
+  window.open("https://claude.ai/new?q=" + encodeURIComponent(LIVE_PROMPT), "_blank", "noopener");
+  toast("Đã mở Claude với lệnh cập nhật (lệnh cũng đã copy vào clipboard). Gửi lệnh → khoảng 3–5 phút sau trang tự hiện số mới.", 9000);
+});
+function toggleFs(on) { $("tablecard").classList.toggle("fs", on); document.body.style.overflow = on ? "hidden" : ""; }
+$("fullscreen").addEventListener("click", () => toggleFs(true));
+$("fsClose").addEventListener("click", () => toggleFs(false));
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") toggleFs(false); });
+
+load();
+setInterval(load, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+})();
+</script>
+</body>
+</html>

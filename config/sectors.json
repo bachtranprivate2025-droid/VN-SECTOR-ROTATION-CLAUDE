@@ -1,0 +1,24 @@
+{
+ "benchmark": "VNINDEX",
+ "sectors": [
+  {"code": "8300", "short": "Ngân hàng", "name": "Ngân hàng", "color": "#2b6f5e", "stocks": ["VCB", "BID", "CTG", "TCB", "MBB", "VPB"], "theme": "Tăng trưởng tín dụng, NIM, lãi suất liên ngân hàng"},
+  {"code": "8600", "short": "Bất động sản", "name": "Bất động sản", "color": "#3f6f2f", "stocks": ["VIC", "VHM", "VRE", "KDH", "NLG", "KBC"], "theme": "Pháp lý dự án, tín dụng BĐS, khu công nghiệp"},
+  {"code": "8700", "short": "Chứng khoán", "name": "Dịch vụ tài chính", "color": "#5a3f8a", "stocks": ["SSI", "VND", "VIX", "VCI", "HCM", "SHS"], "theme": "Thanh khoản thị trường, margin, nâng hạng FTSE"},
+  {"code": "8500", "short": "Bảo hiểm", "name": "Bảo hiểm", "color": "#4a5f7a", "stocks": ["BVH", "BMI", "MIG", "PVI"], "theme": "Phí bảo hiểm, lợi suất đầu tư trái phiếu"},
+  {"code": "9500", "short": "Công nghệ", "name": "Công nghệ Thông tin", "color": "#1f4f8a", "stocks": ["FPT", "CMG", "ELC"], "theme": "Hợp đồng IT nước ngoài, AI, chuyển đổi số"},
+  {"code": "6500", "short": "Viễn thông", "name": "Viễn thông", "color": "#2f5f6f", "stocks": ["VGI", "FOX", "TTN"], "theme": "Đầu tư hạ tầng 5G, mở rộng thị trường quốc tế"},
+  {"code": "0500", "short": "Dầu khí", "name": "Dầu khí", "color": "#7a3a1f", "stocks": ["BSR", "PLX", "PVS", "PVD", "OIL"], "theme": "Giá dầu Brent, crack spread, dự án Lô B"},
+  {"code": "7500", "short": "Tiện ích", "name": "Điện, nước & xăng dầu khí đốt", "color": "#6f6f1f", "stocks": ["GAS", "POW", "REE", "NT2", "PC1"], "theme": "Quy hoạch điện VIII, giá điện, thủy văn"},
+  {"code": "1700", "short": "Tài nguyên", "name": "Tài nguyên Cơ bản", "color": "#6f4f3a", "stocks": ["HPG", "MSR", "HSG", "NKG", "DHC"], "theme": "Giá thép HRC, đầu tư công, phòng vệ thương mại"},
+  {"code": "1300", "short": "Hóa chất", "name": "Hóa chất", "color": "#5f3a6f", "stocks": ["GVR", "DGC", "DCM", "DPM", "PHR"], "theme": "Giá urê/phân bón, cao su, phốt pho vàng"},
+  {"code": "2300", "short": "Xây dựng", "name": "Xây dựng và Vật liệu", "color": "#4f5a66", "stocks": ["CTD", "VCG", "CII", "HT1", "VGC"], "theme": "Giải ngân đầu tư công, giá vật liệu xây dựng"},
+  {"code": "2700", "short": "Công nghiệp", "name": "Hàng & Dịch vụ Công nghiệp", "color": "#3a5a7a", "stocks": ["GMD", "GEE", "PVT", "HAH", "VTP", "ACV"], "theme": "Xuất nhập khẩu, cước vận tải, cảng biển, thuế quan"},
+  {"code": "3300", "short": "Ô tô", "name": "Ô tô và phụ tùng", "color": "#6a4a2a", "stocks": ["HUT", "VVS", "HHS", "CTF", "DRC"], "theme": "Sức mua ô tô, lệ phí trước bạ"},
+  {"code": "3500", "short": "Thực phẩm", "name": "Thực phẩm và đồ uống", "color": "#2f6f8a", "stocks": ["VNM", "MSN", "SAB", "MCH", "QNS"], "theme": "Tiêu dùng nội địa, giá nguyên liệu đầu vào"},
+  {"code": "3700", "short": "Hàng cá nhân", "name": "Hàng cá nhân & Gia dụng", "color": "#7a2f4f", "stocks": ["TNG", "MSH", "TCM", "TLG", "GIL"], "theme": "Đơn hàng dệt may, thuế đối ứng Mỹ"},
+  {"code": "4500", "short": "Y tế", "name": "Y tế", "color": "#2f7a6a", "stocks": ["DHG", "IMP", "DBD", "DCL"], "theme": "Đấu thầu thuốc BHYT, kênh ETC"},
+  {"code": "5300", "short": "Bán lẻ", "name": "Bán lẻ", "color": "#8a5a1f", "stocks": ["MWG", "FRT", "DGW", "PET", "PSD"], "theme": "Sức mua bán lẻ, ICT, chuỗi nhà thuốc"},
+  {"code": "5500", "short": "Truyền thông", "name": "Truyền thông", "color": "#6a3f5a", "stocks": ["YEG"], "theme": "Quảng cáo số, nội dung giải trí"},
+  {"code": "5700", "short": "Du lịch", "name": "Du lịch và Giải trí", "color": "#8a3f3f", "stocks": ["VJC", "HVN", "VPL", "SCS"], "theme": "Lượng khách quốc tế, giá nhiên liệu bay"}
+ ]
+}
