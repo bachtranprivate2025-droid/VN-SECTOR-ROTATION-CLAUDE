@@ -2,7 +2,7 @@
 
 File này là **lệnh chuẩn** cho mọi lần cập nhật: tác vụ định kỳ (10:40 · 11:40 · 14:40 · 15:40, T2–T6, giờ VN) và nút **⚡ Cập nhật live** trên trang. Làm đúng thứ tự, không hỏi lại người dùng, không đổi code nếu không có lỗi.
 
-Repo: `bachtranprivate2025-droid/vn-sector-rotation-claude` (nhánh `main`). Trang: https://bachtranprivate2025-droid.github.io/vn-sector-rotation-claude/
+Repo: `bachtranprivate2025-droid/vn-sector-rotation-claude` (nhánh `main`). Trang: https://bachtranprivate2025-droid.github.io/VN-SECTOR-ROTATION-CLAUDE/
 
 ## 0. Chuẩn bị
 1. Gắn repo với quyền push (`add_repo`, access `push`), clone `--depth 1` vào thư mục làm việc.

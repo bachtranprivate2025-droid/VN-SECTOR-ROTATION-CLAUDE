@@ -2,7 +2,7 @@
 
 Dashboard xoay vòng ngành Việt Nam theo **19 ngành ICB cấp 2**, benchmark **VNINDEX** — bản VN của [US Sector Rotation](https://bachtranprivate2025-droid.github.io/US-ECTOR-ROTATION-CLAUDE/).
 
-Trang: https://bachtranprivate2025-droid.github.io/vn-sector-rotation-claude/
+Trang: https://bachtranprivate2025-droid.github.io/VN-SECTOR-ROTATION-CLAUDE/
 
 - Performance ngày / 3D / 1W / 1M, RS vs VNINDEX, điểm RS đa khung, Sức mạnh /5, nhãn Rotation
 - RS vs VNINDEX 10 phiên, Relative RVOL 10 phiên, rotation theo từng phiên
