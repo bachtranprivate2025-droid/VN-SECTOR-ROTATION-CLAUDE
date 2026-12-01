@@ -14,7 +14,7 @@ Repo: `bachtranprivate2025-droid/vn-sector-rotation-claude` (nhánh `main`). Tra
 |---|---|---|
 | a | `market_today(commentary_days=0, top_n=1)` | `market` |
 | b | `market_index_history(code, days=5)` cho **VNINDEX** và 19 mã ngành: `0500 1300 1700 2300 2700 3300 3500 3700 4500 5300 5500 5700 6500 7500 8300 8500 8600 8700 9500` | `index` |
-| c | `screener_run(sort_by="rs_score", sort_dir="desc", limit=200)` **và** `screener_run(sort_by="rs_score", sort_dir="asc", limit=40)` | `screener` |
+| c | `screener_run(conditions={"logic":"and","rules":[{"field":"chg_1w_pct","op":">=","value":-100}]}, sort_by="rs_score", sort_dir="desc", limit=200)` **và** cùng điều kiện với `sort_dir="asc", limit=40` (điều kiện này chỉ để tool trả thêm `values.chg_1w_pct`) | `screener` |
 | d | `flows_sector_flow(days=10, top=20)` | `flow10` |
 | e | `flows_sector_intraday(level=2, interval_minutes=60, top=3)` | `intraday` |
 | f | `market_sector_snapshot(icb_code, days=10, top_n=1)` cho **đủ 19 mã ngành** ở bước b | `sectors` |
@@ -29,7 +29,7 @@ Chép số **đúng như tool trả về**, không làm tròn lại, không tự
             "vnindexLast": <a.indices[VNINDEX].last>, "vnindexChg": <a.indices[VNINDEX].change_pct>},
  "index": {"dates": ["<5 ngày của VNINDEX, tăng dần>"],
            "series": {"VNINDEX": {"c": [5 close], "v": [5 volume]}, "8300": {"c": [...], "v": [...]}, "...": {}}},
- "screener": {"asOf": "<c.as_of>", "rows": "TICKER,EXCHANGE,ICB,close,chg_d_pct,chg_1m_pct,rs_score,avg_value_bil\n..."},
+ "screener": {"asOf": "<c.as_of>", "rows": "TICKER,EXCHANGE,ICB,close,chg_d_pct,chg_1m_pct,rs_score,avg_value_bil,chg_1w_pct\n..."},
  "flow10": {"from": "<d.period_from>", "to": "<d.period_to>", "rows": "icb_code,net_bil\n... (cả inflow lẫn outflow)"},
  "intraday": {"sessionDate": "<e.session_date>", "status": "<e.session_status>", "asOf": "<e.as_of>",
               "prevDate": "<e.prev_session_date>", "totalBil": <e.total_value_bil>,
@@ -43,6 +43,7 @@ Quy tắc:
 - `index.dates` lấy theo VNINDEX. Một ngành chỉ được đưa vào `series` nếu 5 ngày của nó **trùng** 5 ngày VNINDEX; nếu lệch thì bỏ ngành đó (script giữ số cũ). Volume ghi số nguyên (bỏ `.0`).
 - `screener.rows`: một dòng mỗi mã, giữ `icb_code` 4 chữ số (vd `0533`), ghi cả 2 lần gọi (trùng mã không sao, script tự lọc).
 - `sectors.rows` (bước f) lấy theo thứ tự: `breadth.pct_above_ma20, pct_above_ma50, pct_above_ma200, ma50_change_5d, ma50_change_20d, breadth_composite`, `flows.foreign_net_bil, proprietary_net_bil`, `valuation.pe_aggregate, pb_median, roe_median`. Trường null thì để trống giữa hai dấu phẩy.
+- Cột thứ 9 `chg_1w_pct` lấy từ `values.chg_1w_pct` — bắt buộc, dùng để tính **RS đa khung** từng mã (0,15·RS D + 0,35·RS 1W + 0,5·RS 1M).
 - `rs_score` lấy từ `values.rs_score` (hoặc `rs_rating`).
 - Mọi chuỗi CSV dùng `\n` giữa các dòng, không có dòng tiêu đề.
 

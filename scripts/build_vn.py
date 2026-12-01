@@ -211,8 +211,9 @@ def parse_screener(inp: dict) -> list[dict]:
         if t.upper() in seen:
             continue
         seen.add(t.upper())
+        chg_w = fnum(p[8]) if len(p) > 8 else None  # optional 9th column: chg_1w_pct
         rows.append({"t": t.upper(), "ex": ex.upper(), "icb": icb.zfill(4), "l2": l2_of(icb), "close": fnum(close),
-                     "perfD": fnum(chg_d), "perfM": fnum(chg_m), "rating": fnum(rs), "val": fnum(val)})
+                     "perfD": fnum(chg_d), "perfW": chg_w, "perfM": fnum(chg_m), "rating": fnum(rs), "val": fnum(val)})
     return rows
 
 
@@ -297,15 +298,30 @@ def build(now: datetime) -> dict:
     scr = parse_screener(inp)
     scr_asof = (inp.get("screener") or {}).get("asOf")
     scr_is_today = bool(scr_asof and sess_date and scr_asof == sess_date)
-    bench_d_for_leaders = mk.get("vnindexChg") if (pending and scr_is_today) else benchmark["perfD"]
+    # VNINDEX % change over D / 1W / 1M on the screener's own session (live = history chained with the live move)
+    live_scr = bool(pending and scr_is_today and isinstance(mk.get("vnindexChg"), (int, float)))
+    if live_scr:
+        last_live = bench_c[-1] * (1 + mk["vnindexChg"] / 100.0)
+        bench_scr = {"D": mk["vnindexChg"], "W": pct(last_live, bench_c[-5]), "M": pct(last_live, bench_c[-21])}
+    else:
+        bench_scr = {"D": benchmark["perfD"], "W": benchmark["perfW"], "M": benchmark["perfM"]}
     by_l2: dict[str, list] = {}
+    sector_codes = {x["code"] for x in items}
     for r in scr:
-        r["rsD"] = rnd(r["perfD"] - bench_d_for_leaders) if r["perfD"] is not None and bench_d_for_leaders is not None else None
+        for k in ("D", "W", "M"):
+            v, b = r.get("perf" + k), bench_scr[k]
+            r["rs" + k] = rnd(v - b) if v is not None and b is not None else None
+        # RS đa khung (same weights as the sector score): 0.15·RS D + 0.35·RS 1W + 0.5·RS 1M
+        r["mscore"] = rnd(0.15 * r["rsD"] + 0.35 * r["rsW"] + 0.5 * r["rsM"], 2) if None not in (r["rsD"], r["rsW"], r["rsM"]) else None
         by_l2.setdefault(r["l2"], []).append(r)
+    pool = sorted([r for r in scr if r["l2"] in sector_codes and r["mscore"] is not None], key=lambda r: r["mscore"])
+    for i, r in enumerate(pool):
+        r["mrating"] = round(1 + 98 * i / (len(pool) - 1)) if len(pool) > 1 else 50
+    keys = ("t", "ex", "icb", "close", "perfD", "perfW", "perfM", "rating", "rsD", "rsW", "rsM", "mscore", "mrating", "val")
     for x in items:
-        lst = sorted(by_l2.get(x["code"], []), key=lambda r: (r["rating"] or -1), reverse=True)[:8]
-        x["leaders"] = [{k: r[k] for k in ("t", "ex", "icb", "close", "perfD", "perfM", "rating", "rsD", "val")} for r in lst]
-        x["leaderCount"] = len(by_l2.get(x["code"], []))
+        lst = sorted(by_l2.get(x["code"], []), key=lambda r: (r.get("mrating") or -1, r["rating"] or -1), reverse=True)
+        x["leaders"] = [{k: r.get(k) for k in keys} for r in lst]
+        x["leaderCount"] = len(lst)
 
     # active net flow (10 sessions, ICB-4 → ICB-2; only ICB-4 in FinLens top in/out lists)
     flows, flow_meta = flow_by_l2(inp)
@@ -369,6 +385,8 @@ def build(now: datetime) -> dict:
         "live": live,
         "screenerAsOf": scr_asof,
         "screenerRows": len(scr),
+        "multiPool": len(pool),
+        "benchScreener": {k: rnd(v) for k, v in bench_scr.items()},
         "flowMeta": flow_meta,
         "sectorMeta": snap_meta,
         "intradayMeta": intra_meta,
