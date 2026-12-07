@@ -13,7 +13,7 @@ Repo: `bachtranprivate2025-droid/vn-sector-rotation-claude` (nhánh `main`). Tra
 | # | Lệnh gọi | Ghi vào khối |
 |---|---|---|
 | a | `market_today(commentary_days=0, top_n=1)` | `market` |
-| b | `market_index_history(code, days=5)` cho **VNINDEX** và 19 mã ngành: `0500 1300 1700 2300 2700 3300 3500 3700 4500 5300 5500 5700 6500 7500 8300 8500 8600 8700 9500` | `index` |
+| b | `market_index_history(code, days=5)` cho **VNINDEX**, **VN30** và 19 mã ngành: `0500 1300 1700 2300 2700 3300 3500 3700 4500 5300 5500 5700 6500 7500 8300 8500 8600 8700 9500` | `index` |
 | c | `screener_run(conditions={"logic":"and","rules":[{"field":"chg_1w_pct","op":">=","value":-100}]}, sort_by="rs_score", sort_dir="desc", limit=200)` **và** cùng điều kiện với `sort_dir="asc", limit=40` (điều kiện này chỉ để tool trả thêm `values.chg_1w_pct`) | `screener` |
 | d | `flows_sector_flow(days=10, top=20)` | `flow10` |
 | e | `flows_sector_intraday(level=2, interval_minutes=60, top=3)` | `intraday` |

@@ -22,7 +22,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 VN = timezone(timedelta(hours=7))
-KEEP_SESSIONS = 80
+KEEP_SESSIONS = 260
 ROT_FROM_MAX, ROT_TO_MIN, ROT_SPREAD_MIN = -1.0, 0.5, 2.0
 LIVE_STATUSES = {"dang_giao_dich", "nghi_trua"}
 ERRORS: list[str] = []
@@ -156,6 +156,7 @@ def compute_sector(cfg: dict, hist: dict, bench_c: list) -> dict:
 
     last15 = list(range(n - 15, n))
     base = ec[last15[0]]
+    out["closeAll"] = [rnd(x, 2) for x in ec]
     out["perf15"] = [rnd(pct(ec[i], base)) for i in last15]
     out["dates15"] = [ddmm(dates[i]) for i in last15]
 
@@ -280,7 +281,10 @@ def build(now: datetime) -> dict:
         return rnd(pct(bench_c[-1], bench_c[-1 - k]))
     benchmark = {"ticker": "VNINDEX", "price": rnd(bench_c[-1], 2), "perfD": bperf(1), "perf3D": bperf(3),
                  "perfW": bperf(5), "perfM": bperf(21),
-                 "perf15": [rnd(pct(bench_c[i], bench_c[-15])) for i in range(len(bench_c) - 15, len(bench_c))]}
+                 "perf15": [rnd(pct(bench_c[i], bench_c[-15])) for i in range(len(bench_c) - 15, len(bench_c))],
+                 "closeAll": [rnd(x, 2) for x in bench_c]}
+    v30 = hist["series"].get("VN30")
+    vn30 = {"ticker": "VN30", "closeAll": [rnd(x, 2) if x is not None else None for x in v30["c"]]} if v30 else None
 
     # market / session
     mk = inp.get("market") or {}
@@ -380,6 +384,8 @@ def build(now: datetime) -> dict:
         "asOf": as_of,
         "session": session,
         "benchmark": benchmark,
+        "vn30": vn30,
+        "histDates": dates,
         "main": items,
         "dailyRotations": daily_rotations(items, hist),
         "live": live,

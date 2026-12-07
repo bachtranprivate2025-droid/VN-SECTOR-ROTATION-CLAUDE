@@ -78,6 +78,7 @@ h1{margin:4px 0 4px;font-size:30px;letter-spacing:-.01em;font-weight:800;color:v
 .lg{display:inline-flex;align-items:center;gap:6px;background:var(--chip);border:1px solid var(--line);border-radius:3px;padding:3px 10px;font-size:12px}
 .lg i{width:9px;height:9px;border-radius:50%;display:inline-block}
 .lg small{font-size:10.5px}
+.chartctl{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:12px}.chartctl input[type=range]{flex:1;accent-color:var(--accent)}.chartctl select{background:var(--panel2);color:var(--text);border:1px solid var(--line2);border-radius:3px;padding:3px 6px;font:inherit}
 .chartbox{position:relative;height:340px;margin-top:6px}
 .pager{display:flex;justify-content:center;gap:6px;margin-top:8px}
 .pager button{min-width:32px;height:30px;border-radius:3px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);cursor:pointer;font:inherit}
@@ -277,6 +278,7 @@ footer ul{margin:6px 0 0 18px;padding:0}
       <div class="phr"><span class="pill acc" id="chartTag">ICB CẤP 2</span><button class="btn fsbtn" data-fs="chartPanel" title="Phóng to biểu đồ (Esc để thoát)">⛶ Phóng to</button></div>
     </div>
     <div class="legend" id="legend"></div>
+    <div class="chartctl"><label>Cửa sổ <select id="chartWin"><option value="15">15 phiên</option><option value="30">30</option><option value="60">60</option><option value="120">120</option><option value="200">200</option><option value="0">Tất cả</option></select></label><input type="range" id="chartScroll" min="0" max="0" value="0" step="1" title="Kéo để cuộn theo thời gian"><button class="btn" id="chartEnd" type="button">Mới nhất »</button></div>
     <div class="chartbox"><canvas id="chart"></canvas></div>
     <div class="rule" id="chartNote"></div>
     <div class="pager" id="pager"></div>
@@ -350,7 +352,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 };
-const S = { data: null, mode: store.get("vnrot.mode", "auto"), sortKey: null, sortDir: -1, page: 0,
+const S = { data: null, mode: store.get("vnrot.mode", "auto"), sortKey: null, sortDir: -1, page: 0, win: +store.get("vnrot.win", 60), off: null,
             leadMode: store.get("vnrot.lead2", "multi"), chart: null, loadedAt: null, error: null };
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -459,12 +461,20 @@ function renderRotation() {
 }
 
 // ---------- chart
+function chartWin() {
+  const d = S.data, n = d.histDates.length;
+  const win = Math.max(5, Math.min(S.win === 0 ? n : S.win, n));
+  const off = S.off == null ? n - win : Math.max(0, Math.min(S.off, n - win));
+  return { n, win, off };
+}
+const rebase = (arr) => { const b = arr.find((x) => isNum(x)); return arr.map((x) => (isNum(x) && b ? (x / b - 1) * 100 : null)); };
 function chartSeries() {
-  const live = liveView();
-  return rows().filter((x) => Array.isArray(x.perf15) && x.perf15.length).map((x) => {
-    const last = x.perf15[x.perf15.length - 1], q = preOf(x);
-    const pt = live && isNum(q.perf) && isNum(last) ? ((1 + last / 100) * (1 + q.perf / 100) - 1) * 100 : null;
-    return { t: x.ticker, vals: x.perf15, pre: pt, latest: pt ?? last, labels: x.dates15 };
+  const live = liveView(), w = chartWin();
+  return rows().filter((x) => Array.isArray(x.closeAll) && x.closeAll.length).map((x) => {
+    const vals = rebase(x.closeAll.slice(w.off, w.off + w.win)).map((v) => (isNum(v) ? Math.round(v * 100) / 100 : null));
+    const last = vals[vals.length - 1], q = preOf(x);
+    const pt = live && w.off + w.win === w.n && isNum(q.perf) && isNum(last) ? ((1 + last / 100) * (1 + q.perf / 100) - 1) * 100 : null;
+    return { t: x.ticker, vals, pre: pt, latest: pt ?? last };
   });
 }
 function pagesOf(series) {
@@ -485,23 +495,32 @@ function renderChart() {
   const pages = pagesOf(series);
   if (S.page >= pages.length) S.page = 0;
   const cur = pages[S.page];
-  const labels = series[0].labels.slice();
-  if (live) labels.push(`${dmy(d.live.date).slice(0, 5)} LIVE`);
-  $("chartSub").textContent = live
-    ? "15 phiên + điểm LIVE hôm nay · đoạn nét đứt là ước tính trong phiên"
-    : `15 phiên đến ${dmy(d.asOf)} · performance lũy kế từ phiên đầu`;
+  const w = chartWin();
+  const labels = d.histDates.slice(w.off, w.off + w.win).map((x) => dmy(x).slice(0, 5));
+  const atEnd = w.off + w.win === w.n;
+  const liveNow = live && atEnd;
+  if (liveNow) labels.push(`${dmy(d.live.date).slice(0, 5)} LIVE`);
+  $("chartSub").textContent = `${w.win} phiên · ${dmy(d.histDates[w.off])} → ${dmy(d.histDates[w.off + w.win - 1])}${liveNow ? " + điểm LIVE (nét đứt = ước tính)" : ""} · performance lũy kế từ phiên đầu cửa sổ · lịch sử sẵn có ${w.n} phiên`;
+  const cw = $("chartWin"); if (cw) cw.value = String(S.win);
+  const rg = $("chartScroll"); if (rg) { rg.max = String(Math.max(0, w.n - w.win)); rg.value = String(w.off); rg.disabled = w.n <= w.win; }
   $("legend").innerHTML = cur.map((s, i) => `<span class="lg"><i style="background:${COLORS[i]}"></i><b>${esc(s.t)}</b> <span class="${cls(s.latest)} num">${fp(s.latest)}</span></span>`).join("") +
-    `<span class="lg"><i style="background:${T.base}"></i><b>VNINDEX</b> <span class="${cls(d.benchmark.perf15.at(-1))} num">${fp(d.benchmark.perf15.at(-1))}</span></span>`;
-  $("chartNote").textContent = `Trang ${S.page + 1}/${pages.length}: trang đầu gồm 5 ngành mạnh nhất + ngành yếu nhất · đường xám nét đứt = VNINDEX.`;
+    (() => { const L = (a) => { const r = rebase(a.slice(w.off, w.off + w.win)); return r[r.length - 1]; };
+      const bl = L(d.benchmark.closeAll), vl = d.vn30 ? L(d.vn30.closeAll) : null;
+      return `<span class="lg"><i style="background:${T.base}"></i><b>VNINDEX</b> <span class="${cls(bl)} num">${fp(bl)}</span></span>` +
+        (d.vn30 ? `<span class="lg"><i style="background:#e6b07a"></i><b>VN30</b> <span class="${cls(vl)} num">${fp(vl)}</span></span>` : ""); })();
+  $("chartNote").textContent = `Trang ${S.page + 1}/${pages.length}: trang đầu gồm 5 ngành mạnh nhất + ngành yếu nhất · đường xám nét đứt = VNINDEX · vàng chấm = VN30 · kéo thanh cuộn để lùi về quá khứ.`;
   const datasets = cur.map((s, i) => ({
-    label: s.t, data: live ? s.vals.concat([s.pre]) : s.vals,
+    label: s.t, data: liveNow ? s.vals.concat([s.pre]) : s.vals,
     borderColor: COLORS[i], backgroundColor: COLORS[i], borderWidth: 2, tension: 0.3,
-    pointRadius: (c) => (live && c.dataIndex === labels.length - 1 ? 4 : 0), pointHoverRadius: 4, spanGaps: false,
-    segment: { borderDash: (c) => (live && c.p1DataIndex === labels.length - 1 ? [5, 4] : undefined) },
+    pointRadius: (c) => (liveNow && c.dataIndex === labels.length - 1 ? 4 : 0), pointHoverRadius: 4, spanGaps: false,
+    segment: { borderDash: (c) => (liveNow && c.p1DataIndex === labels.length - 1 ? [5, 4] : undefined) },
   }));
-  const bm = d.benchmark.perf15.slice();
-  if (live) { const lb = d.live.benchmark.perf; bm.push(isNum(lb) ? ((1 + bm.at(-1) / 100) * (1 + lb / 100) - 1) * 100 : null); }
+  const R2 = (a) => rebase(a.slice(w.off, w.off + w.win)).map((v) => (isNum(v) ? Math.round(v * 100) / 100 : null));
+  const bm = R2(d.benchmark.closeAll);
+  if (liveNow) { const lb = d.live.benchmark.perf; bm.push(isNum(lb) ? ((1 + bm.at(-1) / 100) * (1 + lb / 100) - 1) * 100 : null); }
   datasets.push({ label: "VNINDEX", data: bm, borderColor: T.base, backgroundColor: T.base, borderWidth: 1.5, borderDash: [4, 4], tension: 0.3, pointRadius: 0 });
+  const v30 = d.vn30 ? R2(d.vn30.closeAll) : null;
+  if (v30) datasets.push({ label: "VN30", data: v30, borderColor: "#e6b07a", backgroundColor: "#e6b07a", borderWidth: 1.5, borderDash: [2, 3], tension: 0.3, pointRadius: 0, spanGaps: true });
   const opts = {
     responsive: true, maintainAspectRatio: false, animation: false,
     interaction: { mode: "index", intersect: false },
@@ -509,7 +528,7 @@ function renderChart() {
       tooltip: { backgroundColor: T.tipBg, borderColor: T.tipBd, borderWidth: 1, titleColor: T.tipTitle, bodyColor: T.tipBody, titleFont: { family: "monospace" }, bodyFont: { family: "monospace" },
         callbacks: { label: (c) => ` ${c.dataset.label}: ${fp(c.parsed.y)}` } } },
     scales: {
-      x: { grid: { color: T.grid }, ticks: { color: T.tick, font: { size: 11, family: "monospace" }, maxRotation: 0, autoSkip: true } },
+      x: { grid: { color: T.grid }, ticks: { color: T.tick, font: { size: 11, family: "monospace" }, maxRotation: 0, autoSkip: true, maxTicksLimit: 14 } },
       y: { position: "right", grid: { color: (c) => (c.tick.value === 0 ? T.zero : T.grid) },
            ticks: { color: T.tick, font: { size: 11, family: "monospace" }, callback: (v) => fp(v, 0) } },
     },
@@ -522,6 +541,10 @@ function renderChart() {
     pages.map((_, i) => `<button data-p="${i}" class="${i === S.page ? "on" : ""}">${i + 1}</button>`).join("") +
     `<button data-p="next" ${S.page === pages.length - 1 ? "disabled" : ""}>›</button>`;
 }
+
+$("chartWin").addEventListener("change", (e) => { S.win = +e.target.value; S.off = null; store.set("vnrot.win", String(S.win)); S.page = 0; renderChart(); });
+$("chartScroll").addEventListener("input", (e) => { S.off = +e.target.value; renderChart(); });
+$("chartEnd").addEventListener("click", () => { S.off = null; renderChart(); });
 
 // ---------- table
 const ROT_CLS = { "Leading mạnh": "r-lead", "Leading bền / nghỉ": "r-rest", "Improving ngắn hạn": "r-imp",
