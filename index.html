@@ -275,7 +275,7 @@ footer ul{margin:6px 0 0 18px;padding:0}
   <section class="panel" id="chartPanel">
     <div class="ph">
       <div><h2>Bản đồ performance ngành</h2><div class="sub" id="chartSub">15 phiên gần nhất</div></div>
-      <div class="phr"><span class="pill acc" id="chartTag">ICB CẤP 2</span><button class="btn fsbtn" data-fs="chartPanel" title="Phóng to biểu đồ (Esc để thoát)">⛶ Phóng to</button></div>
+      <div class="phr"><div class="seg" id="chartLvl" title="Chọn cấp ngành ICB cho biểu đồ"><button data-l="2">ICB cấp 2</button><button data-l="4">ICB cấp 4</button></div><button class="btn fsbtn" data-fs="chartPanel" title="Phóng to biểu đồ (Esc để thoát)">⛶ Phóng to</button></div>
     </div>
     <div class="legend" id="legend"></div>
     <div class="chartctl"><label>Cửa sổ <select id="chartWin"><option value="15">15 phiên</option><option value="30">30</option><option value="60">60</option><option value="120">120</option><option value="200">200</option><option value="0">Tất cả</option></select></label><input type="range" id="chartScroll" min="0" max="0" value="0" step="1" title="Kéo để cuộn theo thời gian"><button class="btn" id="chartEnd" type="button">Mới nhất »</button></div>
@@ -348,11 +348,12 @@ const TH = () => isLight()
   : { grid: "#1e1e22", zero: "#4a3a28", tick: "#9b9b9b", tipBg: "#111113", tipBd: "#5c4630", tipTitle: "#e6b07a", tipBody: "#ececec",
       up: "#5fd3a5", dn: "#ef6a6a", base: "#6b6b72", lo: "#6b6b72", max: "#b77cff" };
 let COLORS = COLORS_D;
+const V30C = () => (isLight() ? "#5d8a00" : "#b8f04a");
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 };
-const S = { data: null, mode: store.get("vnrot.mode", "auto"), sortKey: null, sortDir: -1, page: 0, win: +store.get("vnrot.win", 60), off: null,
+const S = { data: null, mode: store.get("vnrot.mode", "auto"), sortKey: null, sortDir: -1, page: 0, win: +store.get("vnrot.win", 60), off: null, lvl: store.get("vnrot.lvl", "2"), l4: null, l4Err: null,
             leadMode: store.get("vnrot.lead2", "multi"), chart: null, loadedAt: null, error: null };
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -468,8 +469,18 @@ function chartWin() {
   return { n, win, off };
 }
 const rebase = (arr) => { const b = arr.find((x) => isNum(x)); return arr.map((x) => (isNum(x) && b ? (x / b - 1) * 100 : null)); };
+const R2 = (a) => rebase(a).map((v) => (isNum(v) ? Math.round(v * 100) / 100 : null));
 function chartSeries() {
   const live = liveView(), w = chartWin();
+  if (S.lvl === "4") {
+    if (!S.l4) return [];
+    const ix = new Map(S.l4.dates.map((d, i) => [d, i]));
+    const pick = (c) => S.data.histDates.slice(w.off, w.off + w.win).map((d) => (ix.has(d) ? c[ix.get(d)] : null));
+    return S.l4.series.map((x) => {
+      const vals = R2(pick(x.c)), last = [...vals].reverse().find((v) => isNum(v));
+      return { t: x.name, code: x.code, vals, pre: null, latest: last };
+    }).filter((x) => isNum(x.latest) && x.vals.filter(isNum).length >= 2);
+  }
   return rows().filter((x) => Array.isArray(x.closeAll) && x.closeAll.length).map((x) => {
     const vals = rebase(x.closeAll.slice(w.off, w.off + w.win)).map((v) => (isNum(v) ? Math.round(v * 100) / 100 : null));
     const last = vals[vals.length - 1], q = preOf(x);
@@ -491,24 +502,27 @@ function renderChart() {
   if (!d || typeof Chart === "undefined") { if (typeof Chart === "undefined") $("chartNote").textContent = "Không tải được Chart.js (kiểm tra kết nối)."; return; }
   const live = liveView(), T = TH();
   COLORS = isLight() ? COLORS_L : COLORS_D;
-  const series = chartSeries(); if (!series.length) return;
+  document.querySelectorAll("#chartLvl button").forEach((b) => b.classList.toggle("on", b.dataset.l === S.lvl));
+  if (S.lvl === "4" && !S.l4) { $("chartNote").textContent = S.l4Err ? `Không tải được dữ liệu ICB cấp 4 (${S.l4Err}).` : "Đang tải ICB cấp 4…"; if (!S.l4Err) loadL4(); return; }
+  const series = chartSeries(); if (!series.length) { $("chartNote").textContent = "Không có ngành nào có dữ liệu trong cửa sổ này — thử cửa sổ ngắn hơn hoặc kéo về gần hiện tại."; return; }
   const pages = pagesOf(series);
   if (S.page >= pages.length) S.page = 0;
   const cur = pages[S.page];
   const w = chartWin();
   const labels = d.histDates.slice(w.off, w.off + w.win).map((x) => dmy(x).slice(0, 5));
   const atEnd = w.off + w.win === w.n;
-  const liveNow = live && atEnd;
+  const liveNow = live && atEnd && S.lvl === "2";
   if (liveNow) labels.push(`${dmy(d.live.date).slice(0, 5)} LIVE`);
   $("chartSub").textContent = `${w.win} phiên · ${dmy(d.histDates[w.off])} → ${dmy(d.histDates[w.off + w.win - 1])}${liveNow ? " + điểm LIVE (nét đứt = ước tính)" : ""} · performance lũy kế từ phiên đầu cửa sổ · lịch sử sẵn có ${w.n} phiên`;
   const cw = $("chartWin"); if (cw) cw.value = String(S.win);
   const rg = $("chartScroll"); if (rg) { rg.max = String(Math.max(0, w.n - w.win)); rg.value = String(w.off); rg.disabled = w.n <= w.win; }
-  $("legend").innerHTML = cur.map((s, i) => `<span class="lg"><i style="background:${COLORS[i]}"></i><b>${esc(s.t)}</b> <span class="${cls(s.latest)} num">${fp(s.latest)}</span></span>`).join("") +
+  $("legend").innerHTML = cur.map((s, i) => `<span class="lg"><i style="background:${COLORS[i]}"></i><b title="${esc(s.t)}${s.code ? " · ICB " + s.code : ""}">${esc(s.t.length > 26 ? s.t.slice(0, 25) + "…" : s.t)}</b> <span class="${cls(s.latest)} num">${fp(s.latest)}</span></span>`).join("") +
     (() => { const L = (a) => { const r = rebase(a.slice(w.off, w.off + w.win)); return r[r.length - 1]; };
       const bl = L(d.benchmark.closeAll), vl = d.vn30 ? L(d.vn30.closeAll) : null;
       return `<span class="lg"><i style="background:${T.base}"></i><b>VNINDEX</b> <span class="${cls(bl)} num">${fp(bl)}</span></span>` +
-        (d.vn30 ? `<span class="lg"><i style="background:#e6b07a"></i><b>VN30</b> <span class="${cls(vl)} num">${fp(vl)}</span></span>` : ""); })();
-  $("chartNote").textContent = `Trang ${S.page + 1}/${pages.length}: trang đầu gồm 5 ngành mạnh nhất + ngành yếu nhất · đường xám nét đứt = VNINDEX · vàng chấm = VN30 · kéo thanh cuộn để lùi về quá khứ.`;
+        (d.vn30 ? `<span class="lg"><i style="background:${V30C()}"></i><b>VN30</b> <span class="${cls(vl)} num">${fp(vl)}</span></span>` : ""); })();
+  const l4n = S.lvl === "4" ? ` · ICB cấp 4: ${series.length} ngành có dữ liệu trong cửa sổ (lịch sử cấp 4 từ ${dmy(S.l4.dates[S.l4.series.reduce((m, x) => Math.min(m, x.c.findIndex(isNum) < 0 ? 1e9 : x.c.findIndex(isNum)), 1e9)] || S.l4.dates[0])}, dài thêm mỗi ngày)` : "";
+  $("chartNote").textContent = `Trang ${S.page + 1}/${pages.length}: trang đầu gồm 5 ngành mạnh nhất + ngành yếu nhất · xám nét đứt = VNINDEX · xanh lá chấm = VN30 · kéo thanh cuộn để lùi về quá khứ${l4n}.`;
   const datasets = cur.map((s, i) => ({
     label: s.t, data: liveNow ? s.vals.concat([s.pre]) : s.vals,
     borderColor: COLORS[i], backgroundColor: COLORS[i], borderWidth: 2, tension: 0.3,
@@ -520,7 +534,7 @@ function renderChart() {
   if (liveNow) { const lb = d.live.benchmark.perf; bm.push(isNum(lb) ? ((1 + bm.at(-1) / 100) * (1 + lb / 100) - 1) * 100 : null); }
   datasets.push({ label: "VNINDEX", data: bm, borderColor: T.base, backgroundColor: T.base, borderWidth: 1.5, borderDash: [4, 4], tension: 0.3, pointRadius: 0 });
   const v30 = d.vn30 ? R2(d.vn30.closeAll) : null;
-  if (v30) datasets.push({ label: "VN30", data: v30, borderColor: "#e6b07a", backgroundColor: "#e6b07a", borderWidth: 1.5, borderDash: [2, 3], tension: 0.3, pointRadius: 0, spanGaps: true });
+  if (v30) datasets.push({ label: "VN30", data: v30, borderColor: V30C(), backgroundColor: V30C(), borderWidth: 1.5, borderDash: [2, 3], tension: 0.3, pointRadius: 0, spanGaps: true });
   const opts = {
     responsive: true, maintainAspectRatio: false, animation: false,
     interaction: { mode: "index", intersect: false },
@@ -545,6 +559,19 @@ function renderChart() {
 $("chartWin").addEventListener("change", (e) => { S.win = +e.target.value; S.off = null; store.set("vnrot.win", String(S.win)); S.page = 0; renderChart(); });
 $("chartScroll").addEventListener("input", (e) => { S.off = +e.target.value; renderChart(); });
 $("chartEnd").addEventListener("click", () => { S.off = null; renderChart(); });
+$("chartLvl").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b || b.dataset.l === S.lvl) return;
+  S.lvl = b.dataset.l; store.set("vnrot.lvl", S.lvl); S.page = 0; S.l4Err = null; renderChart();
+});
+async function loadL4() {
+  if (loadL4.busy) return; loadL4.busy = true;
+  try {
+    const r = await fetch(`data/l4.json?t=${Date.now()}`, { cache: "no-store" });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    S.l4 = await r.json(); S.l4Err = null;
+  } catch (e) { S.l4Err = e.message || String(e); }
+  loadL4.busy = false; renderChart();
+}
 
 // ---------- table
 const ROT_CLS = { "Leading mạnh": "r-lead", "Leading bền / nghỉ": "r-rest", "Improving ngắn hạn": "r-imp",
@@ -746,6 +773,7 @@ async function load() {
     const r = await fetch(`${DATA_URL}?t=${Date.now()}`, { cache: "no-store" });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     S.data = await r.json(); S.loadedAt = new Date(); S.error = null;
+    if (S.l4 && S.l4.asOf !== S.data.asOf) S.l4 = null;
     renderAll();
   } catch (e) {
     S.error = e;

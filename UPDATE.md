@@ -14,6 +14,7 @@ Repo: `bachtranprivate2025-droid/vn-sector-rotation-claude` (nhánh `main`). Tra
 |---|---|---|
 | a | `market_today(commentary_days=0, top_n=1)` | `market` |
 | b | `market_index_history(code, days=5)` cho **VNINDEX**, **VN30** và 19 mã ngành: `0500 1300 1700 2300 2700 3300 3500 3700 4500 5300 5500 5700 6500 7500 8300 8500 8600 8700 9500` | `index` |
+| b2 | **Chỉ lần chạy sau đóng cửa (≥ 15:05) hoặc khi được yêu cầu:** `market_index_history(code, days=5)` cho 78 ngành ICB cấp 4: `0533 0573 1353 1357 1733 1737 1753 1755 1757 1771 1775 2353 2357 2723 2727 2733 2737 2753 2757 2771 2773 2775 2777 2779 2791 2793 2797 2799 3353 3357 3533 3535 3537 3573 3577 3722 3726 3743 3763 3765 3767 3785 4533 4535 4537 4577 5337 5373 5377 5379 5553 5555 5557 5751 5753 5755 5757 5759 6535 6575 7535 7573 7575 7577 8355 8536 8538 8633 8637 8771 8773 8775 8777 8985 9533 9537 9572 9578`. Gộp chung vào `index.series` (cùng `index.dates`; ngành thiếu phiên nào thì ghi `null` ở phiên đó). Bỏ qua bước này ở các lần chạy trong phiên — biểu đồ cấp 4 chỉ dùng dữ liệu EOD. | `index` |
 | c | `screener_run(conditions={"logic":"and","rules":[{"field":"chg_1w_pct","op":">=","value":-100}]}, sort_by="rs_score", sort_dir="desc", limit=200)` **và** cùng điều kiện với `sort_dir="asc", limit=40` (điều kiện này chỉ để tool trả thêm `values.chg_1w_pct`) | `screener` |
 | d | `flows_sector_flow(days=10, top=20)` | `flow10` |
 | e | `flows_sector_intraday(level=2, interval_minutes=60, top=3)` | `intraday` |
@@ -71,3 +72,5 @@ GitHub Actions tự deploy Pages (~1 phút). Trang tự tải lại mỗi 60 gi�
 - `data/history.json` lưu chuỗi đóng cửa + khối lượng ~80 phiên của VNINDEX và 19 chỉ số ngành; mỗi lần cập nhật chỉ nối 5 phiên mới (trùng ngày thì ghi đè), nên lỡ vài lần cập nhật vẫn tự bù.
 - Khi FinLens báo phiên mới hơn ngày cuối của chỉ số ngành (đang giao dịch, hoặc đã đóng cửa nhưng chưa dựng xong chỉ số EOD), trang hiển thị chế độ **Trong phiên**: Perf ngành ước tính từ rổ mã thanh khoản (trọng số GTGD).
 - Danh sách ngành, mã đại diện, catalyst: `config/sectors.json`. Ngưỡng rotation và công thức điểm: đầu file `scripts/build_vn.py`.
+
+- **Biểu đồ performance**: `data/history.json` giữ tối đa 260 phiên (VNINDEX, VN30, 19 ngành cấp 2, 78 ngành cấp 4). Build ghi thêm `data/l4.json` cho nút ICB cấp 4. Lịch sử cấp 4 bắt đầu từ 14/09/2026 và dài thêm mỗi ngày. Nạp lại lịch sử dài: tải `market_index_history(days=N)` mỗi mã thành file `{code,dates,c,v}` rồi chạy `python3 scripts/backfill_merge.py <thư mục>`.

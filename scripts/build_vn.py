@@ -401,6 +401,24 @@ def build(now: datetime) -> dict:
     }
 
 
+def write_l4(as_of: str) -> None:
+    """data/l4.json: closes of ICB level-4 sector indices aligned to history dates (chart toggle "ICB 4")."""
+    p = ROOT / "config" / "sectors_l4.json"
+    if not p.exists():
+        return
+    names = json.loads(p.read_text("utf-8"))["sectors"]
+    hist = json.loads((ROOT / "data" / "history.json").read_text("utf-8"))
+    rows = []
+    for code, name in names.items():
+        s = hist["series"].get(code)
+        if not s or sum(x is not None for x in s["c"]) < 5:
+            continue
+        rows.append({"code": code, "name": name, "l2": code[:2] + "00", "c": [rnd(x, 2) if x is not None else None for x in s["c"]]})
+    (ROOT / "data" / "l4.json").write_text(json.dumps({"asOf": as_of, "dates": hist["dates"], "series": rows},
+                                                      ensure_ascii=False, separators=(",", ":")), "utf-8")
+    print(f"l4.json: {len(rows)} ngành cấp 4")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--now", help="giờ Việt Nam, vd 2026-11-27T10:40")
@@ -412,6 +430,7 @@ def main() -> int:
         return 1
     out = ROOT / "data" / "rotation.json"
     out.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), "utf-8")
+    write_l4(data["asOf"])
     top = sorted([x for x in data["main"] if x["rank"]], key=lambda x: x["rank"])
     print(f"OK {out.relative_to(ROOT)} · phiên {data['asOf']} · session={data['session']} · "
           f"{len(data['main'])} ngành · lỗi {len(ERRORS)}")
