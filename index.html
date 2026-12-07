@@ -78,6 +78,8 @@ h1{margin:4px 0 4px;font-size:30px;letter-spacing:-.01em;font-weight:800;color:v
 .lg{display:inline-flex;align-items:center;gap:6px;background:var(--chip);border:1px solid var(--line);border-radius:3px;padding:3px 10px;font-size:12px}
 .lg i{width:9px;height:9px;border-radius:50%;display:inline-block}
 .lg small{font-size:10.5px}
+.lg.bmt{cursor:pointer;font:inherit;font-size:12px;color:var(--text);opacity:.45}.lg.bmt.on{opacity:1;border-color:var(--accent-b)}
+.lg.bmt .sw{display:inline-flex;align-items:center;justify-content:center;width:13px;height:13px;border:1px solid var(--line2);border-radius:2px;font-size:10px;color:var(--accent)}
 .chartctl{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:12px}.chartctl input[type=range]{flex:1;accent-color:var(--accent)}.chartctl select{background:var(--panel2);color:var(--text);border:1px solid var(--line2);border-radius:3px;padding:3px 6px;font:inherit}
 .chartbox{position:relative;height:340px;margin-top:6px}
 .pager{display:flex;justify-content:center;gap:6px;margin-top:8px}
@@ -353,7 +355,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 };
-const S = { data: null, mode: store.get("vnrot.mode", "auto"), sortKey: null, sortDir: -1, page: 0, win: +store.get("vnrot.win", 60), off: null, lvl: store.get("vnrot.lvl", "2"), l4: null, l4Err: null,
+const S = { data: null, mode: store.get("vnrot.mode", "auto"), sortKey: null, sortDir: -1, page: 0, win: +store.get("vnrot.win", 60), off: null, lvl: store.get("vnrot.lvl", "2"), bmOn: { VNINDEX: store.get("vnrot.bm.VNINDEX", "1") === "1", VN30: store.get("vnrot.bm.VN30", "1") === "1" }, l4: null, l4Err: null,
             leadMode: store.get("vnrot.lead2", "multi"), chart: null, loadedAt: null, error: null };
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -519,10 +521,10 @@ function renderChart() {
   $("legend").innerHTML = cur.map((s, i) => `<span class="lg"><i style="background:${COLORS[i]}"></i><b title="${esc(s.t)}${s.code ? " · ICB " + s.code : ""}">${esc(s.t.length > 26 ? s.t.slice(0, 25) + "…" : s.t)}</b> <span class="${cls(s.latest)} num">${fp(s.latest)}</span></span>`).join("") +
     (() => { const L = (a) => { const r = rebase(a.slice(w.off, w.off + w.win)); return r[r.length - 1]; };
       const bl = L(d.benchmark.closeAll), vl = d.vn30 ? L(d.vn30.closeAll) : null;
-      return `<span class="lg"><i style="background:${T.base}"></i><b>VNINDEX</b> <span class="${cls(bl)} num">${fp(bl)}</span></span>` +
-        (d.vn30 ? `<span class="lg"><i style="background:${V30C()}"></i><b>VN30</b> <span class="${cls(vl)} num">${fp(vl)}</span></span>` : ""); })();
+      const chip = (k, col, v) => `<button type="button" class="lg bmt${S.bmOn[k] ? " on" : ""}" data-bm="${k}" title="Bấm để ${S.bmOn[k] ? "ẩn" : "hiện"} ${k}"><span class="sw">${S.bmOn[k] ? "✓" : ""}</span><i style="background:${col}"></i><b>${k}</b> <span class="${cls(v)} num">${fp(v)}</span></button>`;
+      return chip("VNINDEX", T.base, bl) + (d.vn30 ? chip("VN30", V30C(), vl) : ""); })();
   const l4n = S.lvl === "4" ? ` · ICB cấp 4: ${series.length} ngành có dữ liệu trong cửa sổ (lịch sử cấp 4 từ ${dmy(S.l4.dates[S.l4.series.reduce((m, x) => Math.min(m, x.c.findIndex(isNum) < 0 ? 1e9 : x.c.findIndex(isNum)), 1e9)] || S.l4.dates[0])}, dài thêm mỗi ngày)` : "";
-  $("chartNote").textContent = `Trang ${S.page + 1}/${pages.length}: trang đầu gồm 5 ngành mạnh nhất + ngành yếu nhất · xám nét đứt = VNINDEX · xanh lá chấm = VN30 · kéo thanh cuộn để lùi về quá khứ${l4n}.`;
+  $("chartNote").textContent = `Trang ${S.page + 1}/${pages.length}: trang đầu gồm 5 ngành mạnh nhất + ngành yếu nhất · xám nét đứt = VNINDEX · xanh lá chấm = VN30 (bấm ô VNINDEX/VN30 để bật/tắt) · kéo thanh cuộn để lùi về quá khứ${l4n}.`;
   const datasets = cur.map((s, i) => ({
     label: s.t, data: liveNow ? s.vals.concat([s.pre]) : s.vals,
     borderColor: COLORS[i], backgroundColor: COLORS[i], borderWidth: 2, tension: 0.3,
@@ -532,9 +534,9 @@ function renderChart() {
   const R2 = (a) => rebase(a.slice(w.off, w.off + w.win)).map((v) => (isNum(v) ? Math.round(v * 100) / 100 : null));
   const bm = R2(d.benchmark.closeAll);
   if (liveNow) { const lb = d.live.benchmark.perf; bm.push(isNum(lb) ? ((1 + bm.at(-1) / 100) * (1 + lb / 100) - 1) * 100 : null); }
-  datasets.push({ label: "VNINDEX", data: bm, borderColor: T.base, backgroundColor: T.base, borderWidth: 1.5, borderDash: [4, 4], tension: 0.3, pointRadius: 0 });
+  if (S.bmOn.VNINDEX) datasets.push({ label: "VNINDEX", data: bm, borderColor: T.base, backgroundColor: T.base, borderWidth: 1.5, borderDash: [4, 4], tension: 0.3, pointRadius: 0 });
   const v30 = d.vn30 ? R2(d.vn30.closeAll) : null;
-  if (v30) datasets.push({ label: "VN30", data: v30, borderColor: V30C(), backgroundColor: V30C(), borderWidth: 1.5, borderDash: [2, 3], tension: 0.3, pointRadius: 0, spanGaps: true });
+  if (v30 && S.bmOn.VN30) datasets.push({ label: "VN30", data: v30, borderColor: V30C(), backgroundColor: V30C(), borderWidth: 1.5, borderDash: [2, 3], tension: 0.3, pointRadius: 0, spanGaps: true });
   const opts = {
     responsive: true, maintainAspectRatio: false, animation: false,
     interaction: { mode: "index", intersect: false },
@@ -559,6 +561,10 @@ function renderChart() {
 $("chartWin").addEventListener("change", (e) => { S.win = +e.target.value; S.off = null; store.set("vnrot.win", String(S.win)); S.page = 0; renderChart(); });
 $("chartScroll").addEventListener("input", (e) => { S.off = +e.target.value; renderChart(); });
 $("chartEnd").addEventListener("click", () => { S.off = null; renderChart(); });
+$("legend").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-bm]"); if (!b) return;
+  const k = b.dataset.bm; S.bmOn[k] = !S.bmOn[k]; store.set("vnrot.bm." + k, S.bmOn[k] ? "1" : "0"); renderChart();
+});
 $("chartLvl").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b || b.dataset.l === S.lvl) return;
   S.lvl = b.dataset.l; store.set("vnrot.lvl", S.lvl); S.page = 0; S.l4Err = null; renderChart();
