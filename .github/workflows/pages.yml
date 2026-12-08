@@ -27,7 +27,7 @@ jobs:
         run: |
           mkdir -p _site/data
           cp index.html .nojekyll _site/
-          cp data/rotation.json data/l4.json _site/data/
+          cp data/rotation.json _site/data/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

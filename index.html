@@ -296,7 +296,7 @@ footer ul{margin:6px 0 0 18px;padding:0}
   <section class="panel" id="chartPanel">
     <div class="ph">
       <div><h2>Bản đồ performance ngành</h2><div class="sub" id="chartSub">15 phiên gần nhất</div></div>
-      <div class="phr"><div class="seg" id="chartLvl" title="Chọn cấp ngành ICB cho biểu đồ"><button data-l="2">ICB cấp 2</button><button data-l="4">ICB cấp 4</button></div><button class="btn fsbtn" data-fs="chartPanel" title="Phóng to biểu đồ (Esc để thoát)">⛶ Phóng to</button></div>
+      <div class="phr"><span class="pill acc">ICB CẤP 2</span><button class="btn fsbtn" data-fs="chartPanel" title="Phóng to biểu đồ (Esc để thoát)">⛶ Phóng to</button></div>
     </div>
     <div class="legend" id="legend"></div>
     <div class="chartctl"><label>Cửa sổ <select id="chartWin"><option value="15">15 phiên</option><option value="30">30</option><option value="60">60</option><option value="120">120</option><option value="200">200</option><option value="0">Tất cả</option></select></label><input type="range" id="chartScroll" min="0" max="0" value="0" step="1" title="Kéo để cuộn theo thời gian"><button class="btn" id="chartEnd" type="button">Mới nhất »</button></div>
@@ -308,14 +308,14 @@ footer ul{margin:6px 0 0 18px;padding:0}
   <section class="panel" id="leadPanel">
     <div class="ph">
       <div><h2>Bản đồ mã mạnh nhất trong ngành mạnh nhất</h2><div class="sub" id="leadSub">Trái → phải: ngành mạnh → yếu (theo hạng bảng) · trong cột: mã RS cao nhất ở trên cùng</div></div>
-      <div class="phr"><div class="seg" id="leadLvl" title="Cấp ngành ICB"><button data-l="2">ICB 2</button><button data-l="4">ICB 4</button></div><div class="seg" id="leadMode"><button data-m="multi">RS đa khung</button><button data-m="rs">RS FinLens</button><button data-m="perf">Biến động giá</button></div><button class="btn fsbtn" data-fs="leadPanel" title="Phóng to bản đồ leader (Esc để thoát)">⛶ Phóng to</button></div>
+      <div class="phr"><div class="seg" id="leadMode"><button data-m="multi">RS đa khung</button><button data-m="rs">RS FinLens</button><button data-m="perf">Biến động giá</button></div><button class="btn fsbtn" data-fs="leadPanel" title="Phóng to bản đồ leader (Esc để thoát)">⛶ Phóng to</button></div>
     </div>
     <div class="lmapwrap"><div class="lmap" id="leadMap"></div></div>
     <div class="rule" id="leadNote"></div>
   </section>
 
   <div class="toolbar">
-    <nav class="tabs" id="lvlTabs"><button class="tab on" data-l="2" id="tabMain">ICB cấp 2 · 19</button><button class="tab" data-l="4" id="tabL4">ICB cấp 4</button></nav>
+    <nav class="tabs"><button class="tab on" id="tabMain">ICB cấp 2 · 19</button></nav>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn" id="refresh" title="Tải lại file dữ liệu đang có trên trang">Tải lại</button>
       <button class="btn" id="fullscreen">Toàn màn hình</button>
@@ -328,7 +328,7 @@ footer ul{margin:6px 0 0 18px;padding:0}
   </section>
 
   <section class="panel" id="histPanel">
-    <div class="ph"><div><h2>Lịch sử nhiều phiên</h2><div class="sub" id="histSub"></div></div><span class="pill acc" id="histTag">ICB cấp 2</span></div>
+    <div class="ph"><div><h2>Lịch sử nhiều phiên</h2><div class="sub" id="histSub"></div></div><span class="pill acc">ICB cấp 2</span></div>
     <div class="hctl">
       <span class="hlbl">Số phiên</span><div class="seg" id="histN"><button data-n="5">5</button><button data-n="10">10</button><button data-n="20">20</button><button data-n="60">60</button><button data-n="0">Tất cả</button></div>
       <span class="hlbl">Khung</span><div class="seg"><button class="on" title="FinLens chỉ có chỉ số ngành EOD — chưa có khung trong ngày">Cả ngày</button></div>
@@ -389,7 +389,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 };
-const S = { data: null, mode: store.get("vnrot.mode", "auto"), sortKey: null, sortDir: -1, page: 0, win: +store.get("vnrot.win", 60), off: null, lvl: store.get("vnrot.lvl", "2"), bmOn: { VNINDEX: store.get("vnrot.bm.VNINDEX", "1") === "1", VN30: store.get("vnrot.bm.VN30", "1") === "1" }, l4: null, l4Err: null,
+const S = { data: null, mode: store.get("vnrot.mode", "auto"), sortKey: null, sortDir: -1, page: 0, win: +store.get("vnrot.win", 60), off: null, bmOn: { VNINDEX: store.get("vnrot.bm.VNINDEX", "1") === "1", VN30: store.get("vnrot.bm.VN30", "1") === "1" },
             leadMode: store.get("vnrot.lead2", "multi"), chart: null, loadedAt: null, error: null };
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -418,8 +418,6 @@ function liveView() {
   return has; // auto + live: dùng số trong phiên khi bản cập nhật có
 }
 const rows = () => (S.data ? S.data.main || [] : []);
-const rowsT = () => (S.data ? (S.lvl === "4" && Array.isArray(S.data.main4) && S.data.main4.length ? S.data.main4 : S.data.main || []) : []);
-const isL4 = () => S.lvl === "4" && !!(S.data && Array.isArray(S.data.main4) && S.data.main4.length);
 const preOf = (x) => x.pre || { status: "none" };
 function renderModeNote() {
   const d = S.data, el = document.querySelector(".modes .note"); if (!d || !el) return;
@@ -510,15 +508,6 @@ const rebase = (arr) => { const b = arr.find((x) => isNum(x)); return arr.map((x
 const R2 = (a) => rebase(a).map((v) => (isNum(v) ? Math.round(v * 100) / 100 : null));
 function chartSeries() {
   const live = liveView(), w = chartWin();
-  if (S.lvl === "4") {
-    if (!S.l4) return [];
-    const ix = new Map(S.l4.dates.map((d, i) => [d, i]));
-    const pick = (c) => S.data.histDates.slice(w.off, w.off + w.win).map((d) => (ix.has(d) ? c[ix.get(d)] : null));
-    return S.l4.series.map((x) => {
-      const vals = R2(pick(x.c)), last = [...vals].reverse().find((v) => isNum(v));
-      return { t: x.name, code: x.code, vals, pre: null, latest: last };
-    }).filter((x) => isNum(x.latest) && x.vals.filter(isNum).length >= 2);
-  }
   return rows().filter((x) => Array.isArray(x.closeAll) && x.closeAll.length).map((x) => {
     const vals = rebase(x.closeAll.slice(w.off, w.off + w.win)).map((v) => (isNum(v) ? Math.round(v * 100) / 100 : null));
     const last = vals[vals.length - 1], q = preOf(x);
@@ -540,8 +529,6 @@ function renderChart() {
   if (!d || typeof Chart === "undefined") { if (typeof Chart === "undefined") $("chartNote").textContent = "Không tải được Chart.js (kiểm tra kết nối)."; return; }
   const live = liveView(), T = TH();
   COLORS = isLight() ? COLORS_L : COLORS_D;
-  document.querySelectorAll("#chartLvl button").forEach((b) => b.classList.toggle("on", b.dataset.l === S.lvl));
-  if (S.lvl === "4" && !S.l4) { $("chartNote").textContent = S.l4Err ? `Không tải được dữ liệu ICB cấp 4 (${S.l4Err}).` : "Đang tải ICB cấp 4…"; if (!S.l4Err) loadL4(); return; }
   const series = chartSeries(); if (!series.length) { $("chartNote").textContent = "Không có ngành nào có dữ liệu trong cửa sổ này — thử cửa sổ ngắn hơn hoặc kéo về gần hiện tại."; return; }
   const pages = pagesOf(series);
   if (S.page >= pages.length) S.page = 0;
@@ -549,7 +536,7 @@ function renderChart() {
   const w = chartWin();
   const labels = d.histDates.slice(w.off, w.off + w.win).map((x) => dmy(x).slice(0, 5));
   const atEnd = w.off + w.win === w.n;
-  const liveNow = live && atEnd && S.lvl === "2";
+  const liveNow = live && atEnd;
   if (liveNow) labels.push(`${dmy(d.live.date).slice(0, 5)} LIVE`);
   $("chartSub").textContent = `${w.win} phiên · ${dmy(d.histDates[w.off])} → ${dmy(d.histDates[w.off + w.win - 1])}${liveNow ? " + điểm LIVE (nét đứt = ước tính)" : ""} · performance lũy kế từ phiên đầu cửa sổ · lịch sử sẵn có ${w.n} phiên`;
   const cw = $("chartWin"); if (cw) cw.value = String(S.win);
@@ -559,8 +546,7 @@ function renderChart() {
       const bl = L(d.benchmark.closeAll), vl = d.vn30 ? L(d.vn30.closeAll) : null;
       const chip = (k, col, v) => `<button type="button" class="lg bmt${S.bmOn[k] ? " on" : ""}" data-bm="${k}" title="Bấm để ${S.bmOn[k] ? "ẩn" : "hiện"} ${k}"><span class="sw">${S.bmOn[k] ? "✓" : ""}</span><i style="background:${col}"></i><b>${k}</b> <span class="${cls(v)} num">${fp(v)}</span></button>`;
       return chip("VNINDEX", T.base, bl) + (d.vn30 ? chip("VN30", V30C(), vl) : ""); })();
-  const l4n = S.lvl === "4" ? ` · ICB cấp 4: ${series.length} ngành có dữ liệu trong cửa sổ (lịch sử cấp 4 từ ${dmy(S.l4.dates[S.l4.series.reduce((m, x) => Math.min(m, x.c.findIndex(isNum) < 0 ? 1e9 : x.c.findIndex(isNum)), 1e9)] || S.l4.dates[0])}, dài thêm mỗi ngày)` : "";
-  $("chartNote").textContent = `Trang ${S.page + 1}/${pages.length}: trang đầu gồm 5 ngành mạnh nhất + ngành yếu nhất · xám nét đứt = VNINDEX · xanh lá chấm = VN30 (bấm ô VNINDEX/VN30 để bật/tắt) · kéo thanh cuộn để lùi về quá khứ${l4n}.`;
+  $("chartNote").textContent = `Trang ${S.page + 1}/${pages.length}: trang đầu gồm 5 ngành mạnh nhất + ngành yếu nhất · xám nét đứt = VNINDEX · xanh lá chấm = VN30 (bấm ô VNINDEX/VN30 để bật/tắt) · kéo thanh cuộn để lùi về quá khứ.`;
   const datasets = cur.map((s, i) => ({
     label: s.t, data: liveNow ? s.vals.concat([s.pre]) : s.vals,
     borderColor: COLORS[i], backgroundColor: COLORS[i], borderWidth: 2, tension: 0.3,
@@ -601,21 +587,6 @@ $("legend").addEventListener("click", (e) => {
   const b = e.target.closest("[data-bm]"); if (!b) return;
   const k = b.dataset.bm; S.bmOn[k] = !S.bmOn[k]; store.set("vnrot.bm." + k, S.bmOn[k] ? "1" : "0"); renderChart();
 });
-function setLvl(l) {
-  if (!l || l === S.lvl) return;
-  S.lvl = l; store.set("vnrot.lvl", S.lvl); S.page = 0; S.l4Err = null; S.sortKey = null;
-  renderChart(); renderLeaders(); renderTable(); renderHist();
-}
-["chartLvl", "leadLvl", "lvlTabs"].forEach((id) => $(id).addEventListener("click", (e) => { const b = e.target.closest("[data-l]"); if (b) setLvl(b.dataset.l); }));
-async function loadL4() {
-  if (loadL4.busy) return; loadL4.busy = true;
-  try {
-    const r = await fetch(`data/l4.json?t=${Date.now()}`, { cache: "no-store" });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    S.l4 = await r.json(); S.l4Err = null;
-  } catch (e) { S.l4Err = e.message || String(e); }
-  loadL4.busy = false; renderChart(); renderHist();
-}
 
 
 // ---------- multi-session history (heatmap + rotation per session)
@@ -623,20 +594,13 @@ S.hN = +store.get("vnrot.hN", 10); S.hSort = store.get("vnrot.hSort", "avg");
 const WD = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 function histRows() {
   const d = S.data;
-  if (S.lvl === "4") {
-    if (!S.l4) return null;
-    const ix = new Map(S.l4.dates.map((x, i) => [x, i])), pre = new Map((d.main4 || []).map((x) => [x.code, x.pre]));
-    return S.l4.series.map((x) => ({ t: x.name, sub: x.code, code: x.code, c: d.histDates.map((dt) => (ix.has(dt) ? x.c[ix.get(dt)] : null)), pre: pre.get(x.code) }));
-  }
   return rows().filter((x) => Array.isArray(x.closeAll)).map((x) => ({ t: x.ticker, sub: x.name, code: x.code, c: x.closeAll, pre: x.pre }));
 }
 function renderHist() {
   const d = S.data; if (!d || !$("histPanel")) return;
   document.querySelectorAll("#histN button").forEach((b) => b.classList.toggle("on", +b.dataset.n === S.hN));
   document.querySelectorAll("#histSort button").forEach((b) => b.classList.toggle("on", b.dataset.s === S.hSort));
-  $("histTag").textContent = S.lvl === "4" ? "ICB cấp 4" : "ICB cấp 2";
   const R = histRows();
-  if (!R) { $("histBox").innerHTML = `<div class="lempty">${S.l4Err ? "Không tải được dữ liệu ICB cấp 4 (" + esc(S.l4Err) + ")." : "Đang tải ICB cấp 4…"}</div>`; if (!S.l4Err) loadL4(); return; }
   const D = d.histDates, n = D.length, live = liveView() && d.live && d.live.date && !D.includes(d.live.date);
   const perfAt = (c, i) => (isNum(c[i]) && isNum(c[i - 1]) && c[i - 1] ? (c[i] / c[i - 1] - 1) * 100 : null);
   // available sessions: those where at least half of the rows have a value
@@ -686,7 +650,7 @@ function renderHist() {
   $("histBox").innerHTML = `<table class="hm"><thead>${head}</thead><tbody>${order.map(rowHtml).join("")}${bmRow}</tbody></table>`;
   const d0 = cols[0].date, d1 = cols[cols.length - 1].date;
   $("histSub").textContent = `${cols.length} phiên ${dmy(d0)} → ${dmy(d1)} · perf cả ngày của chỉ số ngành (so đóng cửa phiên trước)${live ? " · cột live = ước tính trong phiên" : ""}`;
-  $("histNote").textContent = `Mỗi ô = % thay đổi chỉ số ngành FinLens (cap-weight, total-return) trong phiên đó. Màu bão hoà ở ±${NF[2].format(sat)}%. Viền xanh = ngành #1 của phiên. Bấm tiêu đề ngày để mở phiên đó ở biểu đồ phía trên. Có sẵn ${avail} phiên${S.lvl === "4" ? " cho ICB cấp 4" : ""}.`;
+  $("histNote").textContent = `Mỗi ô = % thay đổi chỉ số ngành FinLens (cap-weight, total-return) trong phiên đó. Màu bão hoà ở ±${NF[2].format(sat)}%. Viền xanh = ngành #1 của phiên. Bấm tiêu đề ngày để mở phiên đó ở biểu đồ phía trên. Có sẵn ${avail} phiên.`;
   // rotation per session (weakest → strongest), newest first
   const RT = { from: -1.0, to: 0.5, spread: 2.0 };
   const rots = cols.map((col, j) => {
@@ -716,7 +680,7 @@ function cols(live) {
   return [
     { k: "rank", h: "#", cls: "stk rankc", sort: (x) => -(x.rank ?? 999) },
     { k: "strength", h: "Sức mạnh", cls: "stk2 strc", sort: (x) => x.strength ?? -1 },
-    { k: "ticker", h: "Ngành", s: isL4() ? "ICB cấp 4 · ngành mẹ" : "ICB cấp 2", cls: "stk3 idc", sort: (x) => x.ticker, str: true },
+    { k: "ticker", h: "Ngành", s: "ICB cấp 2", cls: "stk3 idc", sort: (x) => x.ticker, str: true },
     { k: "today", h: "Perf ngày", s: live ? "ước tính trong phiên" : "vs đóng cửa trước", cls: "pc", sort: (x) => todayPerf(x, live) },
     { k: "p3", h: "Perf 3D", cls: "pc", sort: (x) => x.perf3D },
     { k: "pw", h: "Perf 1W", cls: "pc", sort: (x) => x.perfW },
@@ -726,10 +690,10 @@ function cols(live) {
     { k: "rot", h: "Rotation", sort: (x) => x.rotation, str: true },
     { k: "breadth", h: "Độ rộng", s: "% mã trên MA50 · MA20 / 50 / 200", cls: "brd", sort: (x) => (x.breadth || {}).ma50 },
     { k: "smart", h: "Ngoại + Tự doanh", s: "ròng 10 phiên · tỷ VND", cls: "pc", sort: (x) => x.smart10 },
-    { k: "flow", h: isL4() ? "Dòng tiền chủ động" : "Chủ động · GTGD", s: isL4() ? "mua − bán chủ động 10 phiên · tỷ VND" : "mua − bán chủ động 10 phiên · tỷ trọng phiên", cls: "pc", sort: (x) => x.flow10 },
-    { k: "stocks", h: "Mã đại diện", s: isL4() ? "thanh khoản cao trong rổ FinLens" : "vốn hóa lớn trong ngành", cls: "stocks", nosort: true },
-    { k: "cat", h: "Catalyst", s: isL4() ? "RS 1W + dòng tiền chủ động" : "RS 1W + ngoại/tự doanh", cls: "cat", sort: (x) => (x.catalystConfirmed ? 1 : 0) },
-  ].filter((c) => !(isL4() && (c.k === "breadth" || c.k === "smart")));
+    { k: "flow", h: "Chủ động · GTGD", s: "mua − bán chủ động 10 phiên · tỷ trọng phiên", cls: "pc", sort: (x) => x.flow10 },
+    { k: "stocks", h: "Mã đại diện", s: "vốn hóa lớn trong ngành", cls: "stocks", nosort: true },
+    { k: "cat", h: "Catalyst", s: "RS 1W + ngoại/tự doanh", cls: "cat", sort: (x) => (x.catalystConfirmed ? 1 : 0) },
+  ];
 }
 const SW = 176, SH = 46;
 function lineSpark(arr, labels) {
@@ -799,7 +763,6 @@ function cell(c, x, ctx) {
       return `<span class="flowv ${cls(x.smart10)}">${fb(x.smart10)}</span><small>Ngoại <span class="${cls(x.foreign10)}">${fb(x.foreign10)}</span></small><small>Tự doanh <span class="${cls(x.prop10)}">${fb(x.prop10)}</span></small>`;
     }
     case "flow": {
-      if (isL4()) return isNum(x.flow10) ? `<span class="flowv ${cls(x.flow10)}">${fb(x.flow10)}</span><small>10 phiên</small>` : `<span class="flat">—</span><small>ngoài top 20 vào/ra</small>`;
       const it = x.intraday;
       const parts = (x.flowParts || []).map((p) => `${p.icb}: ${fb(p.net)}`).join("\n");
       return `<span class="flowv ${cls(x.flow10)}" title="${esc(parts || "Ngành cấp 4 không nằm trong top vào/ra")}">${isNum(x.flow10) ? fb(x.flow10) : "—"}</span><small>${(x.flowParts || []).length} ngành cấp 4 (top vào/ra)</small>` +
@@ -807,7 +770,7 @@ function cell(c, x, ctx) {
     }
     case "stocks": {
       const lead = (x.leaders || []).filter((r) => isNum(r.mrating)).slice(0, 3).map((r) => `<a class="chip s" href="${tvUrl(r.ex, r.t)}" target="_blank" rel="noopener" title="RS đa khung ${r.mrating} · điểm ${fn(r.mscore, 1)}">${esc(r.t)} ${r.mrating}</a>`).join("");
-      return `<span class="tag">${isL4() ? "THANH KHOẢN CAO" : "VỐN HÓA LỚN"}</span><div>${esc(x.stocks)}</div>${lead ? `<span class="tag">RS ĐA KHUNG CAO NHẤT</span><div class="chips">${lead}</div>` : ""}`;
+      return `<span class="tag">VỐN HÓA LỚN</span><div>${esc(x.stocks)}</div>${lead ? `<span class="tag">RS ĐA KHUNG CAO NHẤT</span><div class="chips">${lead}</div>` : ""}`;
     }
     case "cat": {
       const txt = esc(x.catalyst || "");
@@ -822,8 +785,7 @@ function renderTable() {
   let key = S.sortKey, dir = S.sortDir;
   if (!key || !C.find((c) => c.k === key)) { key = "rank"; dir = -1; }
   const col = C.find((c) => c.k === key);
-  document.querySelectorAll("#lvlTabs [data-l]").forEach((b) => b.classList.toggle("on", b.dataset.l === (isL4() ? "4" : "2")));
-  const list = rowsT().slice().sort((a, b) => {
+  const list = rows().slice().sort((a, b) => {
     const va = col.sort(a), vb = col.sort(b);
     const na = va == null || (typeof va === "number" && !isFinite(va)), nb = vb == null || (typeof vb === "number" && !isFinite(vb));
     if (na && nb) return (a.rank ?? 99) - (b.rank ?? 99);
@@ -831,7 +793,7 @@ function renderTable() {
     const cmp = col.str ? String(va).localeCompare(String(vb), "vi") : vb - va;
     return cmp * (dir === -1 ? 1 : -1);
   });
-  const maxRvol = Math.max(...rowsT().map((x) => (isNum(x.rvol) ? x.rvol : -1)));
+  const maxRvol = Math.max(...rows().map((x) => (isNum(x.rvol) ? x.rvol : -1)));
   const head = C.map((c) => `<th class="${c.cls || ""} ${c.k === key ? "sorted" : ""}" data-k="${c.nosort ? "" : c.k}">${c.h}${c.k === key ? (dir === -1 ? " ↓" : " ↑") : ""}${c.s ? `<small>${c.s}</small>` : ""}</th>`).join("");
   const body = list.map((x, i) => `<tr>${C.map((c) => `<td class="${c.cls || ""}">${cell(c, x, { i, maxRvol, live })}</td>`).join("")}</tr>`).join("");
   const box = document.querySelector("#tablecard .scroller");
@@ -839,7 +801,6 @@ function renderTable() {
   box.innerHTML = `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
   box.scrollLeft = sx; box.scrollTop = sy;
   $("tabMain").textContent = `ICB cấp 2 · ${d.main.length}`;
-  $("tabL4").textContent = `ICB cấp 4 · ${(d.main4 || []).length}`;
 }
 
 function renderFooter() {
@@ -863,12 +824,11 @@ function renderLeaders() {
   const d = S.data; if (!d) return;
   const live = liveView(), m = S.leadMode;
   document.querySelectorAll("#leadMode button").forEach((b) => b.classList.toggle("on", b.dataset.m === m));
-  document.querySelectorAll("#leadLvl button").forEach((b) => b.classList.toggle("on", b.dataset.l === (isL4() ? "4" : "2")));
   const byNum = (f) => (a, b) => (isNum(f(b)) ? f(b) : -1e9) - (isNum(f(a)) ? f(a) : -1e9);
   const lp = (r) => r.perfD, lrt = (r) => r.rating;
   const rt = (r) => (m === "multi" ? r.mrating : r.rating);
   $("leadSub").textContent = `Trái → phải: ngành mạnh → yếu (theo hạng bảng) · trong cột: ${m === "perf" ? "% tăng giá" : m === "multi" ? "RS đa khung" : "RS FinLens"} cao nhất ở trên cùng`;
-  const secs = rowsT().filter((x) => Array.isArray(x.leaders) && x.leaders.length).map((x) => {
+  const secs = rows().filter((x) => Array.isArray(x.leaders) && x.leaders.length).map((x) => {
     let st;
     if (m === "perf") st = x.leaders.slice().sort(byNum(lp)).slice(0, LEAD_MAX);
     else if (m === "multi") st = x.leaders.filter((r) => isNum(r.mrating)).sort(byNum(rt)).slice(0, LEAD_MAX);
@@ -894,7 +854,7 @@ function renderLeaders() {
     return `<div class="lcol">${head}${blocks}<div class="lname"><b>${esc(x.ticker)}</b>${esc(x.name)}<small>${x.leaderCount || 0} mã trong rổ</small></div></div>`;
   }).join("");
   $("leadNote").innerHTML = m === "multi"
-    ? `${isL4() ? `ICB cấp 4: chỉ hiện ${secs.length}/${rowsT().length} ngành có mã trong rổ thanh khoản FinLens; hạng # là hạng trong 78 ngành cấp 4. ` : ""}RS đa khung (cho swing): RS Rating 1–99 = thứ hạng phần trăm của điểm cổ phiếu = 0,15·RS ngày + 0,35·RS 1W + 0,5·RS 1M so với VNINDEX — cùng công thức với điểm ngành — trên ${d.multiPool || 0} mã của rổ thanh khoản FinLens (phiên ${dmy(d.screenerAsOf)}); số sau là điểm. Mỗi cột lấy ${LEAD_MAX} mã điểm cao nhất; ô mờ = RS dưới ${LEAD_MIN}. Rê chuột vào ô để xem RS từng khung.`
+    ? `RS đa khung (cho swing): RS Rating 1–99 = thứ hạng phần trăm của điểm cổ phiếu = 0,15·RS ngày + 0,35·RS 1W + 0,5·RS 1M so với VNINDEX — cùng công thức với điểm ngành — trên ${d.multiPool || 0} mã của rổ thanh khoản FinLens (phiên ${dmy(d.screenerAsOf)}); số sau là điểm. Mỗi cột lấy ${LEAD_MAX} mã điểm cao nhất; ô mờ = RS dưới ${LEAD_MIN}. Rê chuột vào ô để xem RS từng khung.`
     : m === "perf"
     ? `Biến động giá: ngành xếp theo Perf ${live ? "trong phiên (ước tính)" : "phiên gần nhất"}, trong cột xếp theo % giá (tối đa ${LEAD_MAX} mã). Giá mã theo bộ lọc FinLens phiên ${dmy(d.screenerAsOf)}.`
     : `RS FinLens: RS Rating 1–100 của FinLens trên rổ thanh khoản ~210 mã; số sau là RS 1D (% giá − VNINDEX). Ngành xếp theo đúng hạng ở bảng (điểm = 0,15·RS ngày + 0,35·RS 1W + 0,5·RS 1M); mỗi cột lấy mã RS ≥ ${LEAD_MIN} (tối đa ${LEAD_MAX}, ít nhất 1). Bấm vào ô để mở chart TradingView.`;
@@ -911,7 +871,6 @@ async function load() {
     const r = await fetch(`${DATA_URL}?t=${Date.now()}`, { cache: "no-store" });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     S.data = await r.json(); S.loadedAt = new Date(); S.error = null;
-    if (S.l4 && S.l4.asOf !== S.data.asOf) S.l4 = null;
     renderAll();
   } catch (e) {
     S.error = e;

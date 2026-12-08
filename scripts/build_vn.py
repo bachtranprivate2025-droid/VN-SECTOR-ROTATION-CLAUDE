@@ -376,8 +376,6 @@ def build(now: datetime) -> dict:
         for x in items:
             x["pre"] = {"perf": None, "rs": None, "status": "none", "asOf": None, "n": 0}
 
-    items4 = build_l4(cfg, hist, bench_c, scr, inp, mk, pending, scr_is_today, session)
-
     return {
         "market": "VN",
         "benchmarkTicker": "VNINDEX",
@@ -389,7 +387,6 @@ def build(now: datetime) -> dict:
         "vn30": vn30,
         "histDates": dates,
         "main": items,
-        "main4": items4,
         "dailyRotations": daily_rotations(items, hist),
         "live": live,
         "screenerAsOf": scr_asof,
@@ -404,73 +401,6 @@ def build(now: datetime) -> dict:
     }
 
 
-# ---------------------------------------------------------------- ICB level 4 (table + leader map toggle)
-def build_l4(cfg: dict, hist: dict, bench_c: list, scr: list, inp: dict, mk: dict,
-             pending: bool, scr_is_today: bool, session: str) -> list[dict]:
-    p = ROOT / "config" / "sectors_l4.json"
-    if not p.exists():
-        return []
-    names = json.loads(p.read_text("utf-8"))["sectors"]
-    parents = {x["code"]: x for x in cfg["sectors"]}
-    by_icb: dict[str, list] = {}
-    for r in scr:
-        by_icb.setdefault(r["icb"], []).append(r)
-    flow = {c.zfill(4): fnum(v) for c, v in csv_rows((inp.get("flow10") or {}).get("rows", ""), 2)}
-    keys = ("t", "ex", "icb", "close", "perfD", "perfW", "perfM", "rating", "rsD", "rsW", "rsM", "mscore", "mrating", "val")
-    items = []
-    for code, name in names.items():
-        par = parents.get(code[:2] + "00") or {}
-        sc = {"code": code, "short": name, "name": "thuộc " + (par.get("short") or "ICB " + code[:2] + "00"),
-              "theme": par.get("short") or "", "stocks": [], "color": par.get("color") or "#555b66"}
-        try:
-            x = compute_sector(sc, hist, bench_c)
-        except Exception:  # noqa: BLE001 — L4 sector without enough history: skip quietly
-            continue
-        x.pop("closeAll", None)
-        x["parent"] = code[:2] + "00"
-        lst = sorted(by_icb.get(code, []), key=lambda r: (r.get("mrating") or -1, r["rating"] or -1), reverse=True)
-        x["leaders"] = [{k: r.get(k) for k in keys} for r in lst]
-        x["leaderCount"] = len(lst)
-        x["stocks"] = " · ".join(r["t"] for r in sorted(lst, key=lambda r: r.get("val") or 0, reverse=True)[:5]) or "N/A"
-        x["flow10"] = rnd(flow.get(code), 1)
-        x["flowParts"] = []
-        x["breadth"] = x["valuation"] = x["intraday"] = None
-        x["foreign10"] = x["prop10"] = x["smart10"] = None
-        confirmed = (x.get("rsW") or 0) > 0 and (x["flow10"] or 0) > 0
-        x["catalystConfirmed"] = confirmed
-        x["catalyst"] = ("RS + dòng tiền xác nhận: " if confirmed else "Theo dõi: ") + x["name"]
-        q = {"perf": None, "rs": None, "status": "none", "asOf": mk.get("asOf") if pending else None, "n": 0}
-        rows = [r for r in lst if r["perfD"] is not None]
-        if pending and scr_is_today and rows:
-            w = sum((r["val"] or 0) for r in rows)
-            perf = (sum(r["perfD"] * (r["val"] or 0) for r in rows) / w) if w > 0 else sum(r["perfD"] for r in rows) / len(rows)
-            q.update(perf=rnd(perf), n=len(rows), status="live" if session == "regular" else "close")
-            if mk.get("vnindexChg") is not None:
-                q["rs"] = rnd(perf - mk["vnindexChg"])
-        x["pre"] = q
-        items.append(x)
-    rank_group(items)
-    return items
-
-
-def write_l4(as_of: str) -> None:
-    """data/l4.json: closes of ICB level-4 sector indices aligned to history dates (chart toggle "ICB 4")."""
-    p = ROOT / "config" / "sectors_l4.json"
-    if not p.exists():
-        return
-    names = json.loads(p.read_text("utf-8"))["sectors"]
-    hist = json.loads((ROOT / "data" / "history.json").read_text("utf-8"))
-    rows = []
-    for code, name in names.items():
-        s = hist["series"].get(code)
-        if not s or sum(x is not None for x in s["c"]) < 5:
-            continue
-        rows.append({"code": code, "name": name, "l2": code[:2] + "00", "c": [rnd(x, 2) if x is not None else None for x in s["c"]]})
-    (ROOT / "data" / "l4.json").write_text(json.dumps({"asOf": as_of, "dates": hist["dates"], "series": rows},
-                                                      ensure_ascii=False, separators=(",", ":")), "utf-8")
-    print(f"l4.json: {len(rows)} ngành cấp 4")
-
-
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--now", help="giờ Việt Nam, vd 2026-11-27T10:40")
@@ -482,7 +412,6 @@ def main() -> int:
         return 1
     out = ROOT / "data" / "rotation.json"
     out.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), "utf-8")
-    write_l4(data["asOf"])
     top = sorted([x for x in data["main"] if x["rank"]], key=lambda x: x["rank"])
     print(f"OK {out.relative_to(ROOT)} · phiên {data['asOf']} · session={data['session']} · "
           f"{len(data['main'])} ngành · lỗi {len(ERRORS)}")
