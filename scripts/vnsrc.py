@@ -81,17 +81,18 @@ def quotes(syms: list[str], size: int = 40, workers: int = 12) -> dict:
             for q in part or []:
                 vol, last, avg = (num(q.get("lot")) or 0) * 10, num(q.get("lastPrice")), num(q.get("avePrice"))
                 out[q["sym"]] = {"last": last or None, "ref": num(q.get("r")) or None, "vol": vol,
+                                 "ceil": num(q.get("c")), "floor": num(q.get("f")),
                                  "val": vol * (avg or last or 0) / 1e6,
                                  "fbuy": (num(q.get("fBValue")) or 0) / 1e6, "fsell": (num(q.get("fSValue")) or 0) / 1e6}
     return out
 
 
 def indices() -> dict:
-    """VNINDEX / VN30 live: {code: {last, ref, vol, val, time}} (val in billion VND)."""
+    """VNINDEX / VN30 / UPCOM live: {code: {last, ref, vol, val, time}} (val in billion VND)."""
     out = {}
-    for q in call(f"{BOARD}/getlistindexdetail/10,11") or []:
-        if q and q.get("mc") in ("10", "11"):
-            out["VNINDEX" if q["mc"] == "10" else "VN30"] = {
+    for q in call(f"{BOARD}/getlistindexdetail/10,11,03") or []:
+        if q and q.get("mc") in ("10", "11", "03"):
+            out[{"10": "VNINDEX", "11": "VN30", "03": "UPCOM"}[q["mc"]]] = {
                 "last": num(q.get("cIndex")), "ref": num(q.get("oIndex")), "vol": num(q.get("vol")),
                 "val": (num(q.get("value")) or 0) / 1e3, "time": q.get("time"), "status": q.get("status"), "ot": q.get("ot")}
     return out

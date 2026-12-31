@@ -232,6 +232,7 @@ def snapshot(ctx: dict, now: datetime, foreign: dict | None = None, raw: dict | 
         frac = max(0.02, ctx["curve"].get(hm, 1.0) or 1.0)
     n = len(dates)
     lo = max(0, n - KEEP)
+    ctx["last"] = {"q": q, "ix": ix, "px": px, "traded": traded, "session": session, "frac": frac, "dates": dates, "bench": bench}
     P = lambda a, k, i=n - 1: pct(a[i], a[i - k]) if i - k >= 0 else None  # noqa: E731
     bp = {"D": P(bench, 1), "3D": P(bench, 3), "W": P(bench, 5), "M": P(bench, 21)}
 
@@ -344,15 +345,100 @@ def snapshot(ctx: dict, now: datetime, foreign: dict | None = None, raw: dict | 
     }
 
 
+# ---------------------------------------------------------------- market page (market.html), after snapshot()
+def market(ctx: dict, now: datetime, fstk: dict | None = None) -> dict:
+    """Breadth, trend mix, liquidity, index movers, foreign flow and the heat map, from the same quotes as snapshot()."""
+    L, uni, today = ctx["last"], ctx["uni"], ctx["day"]
+    q, ix, traded, dates, bench = L["q"], L["ix"], L["traded"], L["dates"], L["bench"]
+    fstk = fstk if fstk is not None else {}
+    n = len(dates)
+    short = {x["code"]: x["short"] for x in ctx["cfg"]}
+    if "trend" not in ctx:          # past sessions never change during the day
+        ctx["trend"], ctx["mval"] = [], []
+        m = len(ctx["dates"])
+        for i in range(m - 60, m):
+            ctx["trend"].append(_trend_mix(uni, i + 1, "c"))
+        for i in range(m - 20, m):
+            ctx["mval"].append(sum(ctx["val"][k][i] for k in ctx["val"]))
+    cap_prev = sum(s["sh"] * s["c"][-1 if traded else -2] for s in uni.values() if s["ex"] == "HOSE" and s["c"][-2])
+    base_ix = bench[-2]
+    rows, cnt = [], {"up": 0, "down": 0, "flat": 0, "ceil": 0, "floor": 0}
+    fday = {}
+    for t, s in uni.items():
+        x = q.get(t) or {}
+        now_p, prev = (L["px"][t], s["c"][-1]) if traded else (s["c"][-1], s["c"][-2])
+        if prev is None:
+            continue
+        d = pct(now_p, prev)
+        val = x.get("val") or 0 if traded else s["v"][-1] * s["c"][-1] / 1e6
+        has = bool(x.get("vol")) if traded else s["v"][-1] > 0
+        if has:
+            cnt["up" if d > 0.004 else "down" if d < -0.004 else "flat"] += 1
+            if traded and x.get("last") and x.get("ceil"):
+                cnt["ceil"] += x["last"] >= x["ceil"] - 1e-9
+                cnt["floor"] += x["last"] <= x["floor"] + 1e-9
+        net = (x.get("fbuy") or 0) - (x.get("fsell") or 0)
+        if traded and abs(net) >= 0.05:
+            fday[t] = round(net, 1)
+        pts = s["sh"] * (now_p - prev) / cap_prev * base_ix if s["ex"] == "HOSE" else None
+        rows.append([t, s["l2"], rnd(x.get("last") or now_p, 2), rnd(d, 2), rnd(s["sh"] * now_p, 0), rnd(val, 1),
+                     rnd(net, 1) if traded else None, rnd(pts, 2), _trend(s["now"], len(s["now"])), int(has)])
+    if traded:
+        fstk[today] = fday
+        for d in sorted(fstk)[:-10]:
+            fstk.pop(d)
+    fdays = [d for d in dates[-10:] if d in fstk]
+    cum: dict[str, float] = {}
+    for d in fdays:
+        for t, v in fstk[d].items():
+            cum[t] = cum.get(t, 0) + v
+    tnow = sum(r[5] or 0 for r in rows)
+    trend = ctx["trend"] + ([_trend_mix(uni, n, "now")] if traded else [])
+    mval = ctx["mval"] + ([tnow] if traded else [])
+    up = ix.get("UPCOM") or {}
+    return {
+        "updatedAt": now.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
+        "asOf": dates[-1], "session": L["session"], "sectors": short,
+        "index": {"VNINDEX": {"price": rnd(bench[-1], 2), "chg": rnd(bench[-1] - bench[-2], 2), "pct": rnd(pct(bench[-1], bench[-2]), 2),
+                              "ot": (ix.get("VNINDEX") or {}).get("ot")},
+                  "VN30": {"price": rnd((ix.get("VN30") or {}).get("last") or ctx["v30"][-1], 2),
+                           "pct": rnd(pct((ix.get("VN30") or {}).get("last"), ctx["v30"][-1]) if traded else pct(ctx["v30"][-1], ctx["v30"][-2]), 2)},
+                  "UPCOM": {"price": rnd(up.get("last"), 2), "pct": rnd(pct(up.get("last"), up.get("ref")), 2)} if up.get("vol") else None},
+        "count": cnt, "rows": rows,
+        "trend": {"dates": dates[-len(trend):], "mix": trend},
+        "liq": {"dates": dates[-len(mval):], "val": [rnd(v, 0) for v in mval], "proj": rnd(tnow / L["frac"], 0) if traded and L["frac"] < 1 else None,
+                "avg20": rnd(sum(ctx["mval"]) / len(ctx["mval"]), 0)},
+        "foreignCum": {t: round(v, 1) for t, v in cum.items() if abs(v) >= 0.05}, "foreignDays": len(fdays), "foreignFrom": fdays[0] if fdays else None,
+        "errors": ctx["warn"]}
+
+
+def _trend(c, end) -> int:
+    """1 = price > MA20 > MA50, −1 = price < MA20 < MA50, 0 = in between."""
+    a = c[max(0, end - 50):end]
+    if len(a) < 50 or a[0] is None:
+        return 0
+    m20, m50, p = sum(a[-20:]) / 20, sum(a) / 50, a[-1]
+    return 1 if p > m20 > m50 else -1 if p < m20 < m50 else 0
+
+
+def _trend_mix(uni, end, key) -> list[int]:
+    v = [_trend(s[key], end) for s in uni.values() if s["val20"] >= BREADTH_VAL]
+    return [v.count(1), v.count(0), v.count(-1)]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
     ap.add_argument("--foreign")
+    ap.add_argument("--market")
     a = ap.parse_args()
     now = datetime.now(VN)
     fp = Path(a.foreign) if a.foreign else None
     foreign = json.loads(fp.read_text()) if fp and fp.exists() else {}
-    d = snapshot(prepare(now), now, foreign)
+    ctx = prepare(now)
+    d = snapshot(ctx, now, foreign)
+    if a.market:
+        Path(a.market).write_text(json.dumps(market(ctx, now), ensure_ascii=False, separators=(",", ":")), "utf-8")
     Path(a.out).write_text(json.dumps(d, ensure_ascii=False, separators=(",", ":")), "utf-8")
     if fp:
         fp.write_text(json.dumps(foreign))

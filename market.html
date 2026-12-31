@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0b0b0c" />
+<title>VN Thị trường</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+<script src="livesrc.js"></script>
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("rot.theme")||"dark"}catch(e){document.documentElement.dataset.theme="dark"}</script>
+<style>
+:root{--bg:#0b0b0c;--panel:#121214;--panel2:#18181b;--line:#25252a;--line2:#34343a;--text:#ececec;--muted:#a0a0a6;--dim:#7c7c84;
+ --accent:#e6b07a;--accent-d:#241b12;--accent-b:#5c4630;--green:#45c97c;--red:#ef6a6a;--amber:#ffd166;--blue:#4ea8ff;
+ --mono:"JetBrains Mono","IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color-scheme:dark}
+html[data-theme="light"]{--bg:#f7f4ef;--panel:#fff;--panel2:#faf7f2;--line:#e8e2d8;--line2:#d9d0c2;--text:#1c1c1f;--muted:#5f5f67;--dim:#7a7a82;
+ --accent:#a8631f;--accent-d:#fbeedd;--accent-b:#e2bd93;--green:#12894c;--red:#c93434;--amber:#a87400;--blue:#1f6fc4;color-scheme:light}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--accent);text-decoration:none}.wrap{max-width:1500px;margin:0 auto;padding:20px 18px 40px}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}.pos{color:var(--green)}.neg{color:var(--red)}.flat{color:var(--muted)}
+small,.sub{color:var(--muted);font-size:12px}
+header{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:flex-start}
+h1{margin:2px 0 6px;color:var(--accent);font-size:28px;line-height:1.2}h2{margin:0;color:var(--accent);font-size:14px;letter-spacing:.06em;text-transform:uppercase}
+.nav{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}.nav a{border:1px solid var(--line2);border-radius:3px;padding:6px 12px;color:var(--muted);font-weight:700;font-size:13px}
+.nav a.on{color:var(--accent);background:var(--accent-d);border-color:var(--accent-b)}
+.status{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.badge{display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid var(--line2);background:var(--panel)}
+.badge i{width:8px;height:8px;border-radius:50%;background:var(--blue)}.badge.live i{background:var(--green)}.badge.warn{color:var(--red)}.badge.warn i{background:var(--red)}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:3px;padding:3px;gap:2px;background:var(--panel)}
+.seg button{border:1px solid transparent;background:none;color:var(--muted);font:600 12.5px inherit;font-family:inherit;padding:6px 11px;border-radius:2px;cursor:pointer}
+.seg button.on{color:var(--accent);background:var(--accent-d);border-color:var(--accent-b)}
+.cards{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:14px 0 12px}
+.card,.panel{background:var(--panel);border:1px solid var(--line);border-radius:3px}.card{padding:12px 14px;border-top:2px solid var(--accent-b)}
+.card .l{color:var(--accent);font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}.card .v{font-size:19px;font-weight:700;margin:3px 0 2px}
+.panel{padding:14px 16px;margin-bottom:12px;min-width:0}.ph{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start;margin-bottom:10px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.note{color:var(--dim);font-size:12px;margin:10px 0 0}
+#map{position:relative;width:100%;height:620px;overflow:hidden}
+#map .s{position:absolute;overflow:hidden;border:1px solid var(--bg)}#map .s>b{display:block;height:17px;padding:0 5px;font-size:11px;line-height:17px;white-space:nowrap;overflow:hidden;color:var(--accent);background:var(--panel2)}
+#map a{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;color:#fff;border:1px solid var(--bg);font-size:11px;line-height:1.15}
+#map a b{font-weight:800}#map a:hover{outline:2px solid var(--accent);outline-offset:-2px}
+.br{display:grid;grid-template-columns:46px 1fr 62px;gap:8px;align-items:center;padding:3px 0;font-size:13px}.br b a{color:var(--text)}
+.br .t{height:14px;background:var(--panel2);border-radius:2px;overflow:hidden}.br .t i{display:block;height:100%;border-radius:2px}.br .num{text-align:right}
+.stack{display:flex;height:22px;border-radius:3px;overflow:hidden;font-size:11px;font-weight:700;color:#fff}.stack span{display:flex;align-items:center;justify-content:center;min-width:0;overflow:hidden}
+.cb{position:relative;height:240px}table{width:100%;border-collapse:collapse;font-size:13px}th{color:var(--muted);font-size:11.5px;text-align:right;padding:5px 6px;border-bottom:1px solid var(--line2)}
+td{padding:5px 6px;text-align:right;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}td:first-child a{color:var(--text);font-weight:700}
+@media(max-width:1000px){.cards{grid-template-columns:repeat(2,1fr)}.g2{grid-template-columns:1fr}.status{align-items:flex-start}}
+@media(max-width:600px){.wrap{padding:14px 10px 30px}#map{height:760px}h1{font-size:23px}.card .v{font-size:16px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><nav class="nav"><a href="index.html">Sector Rotation</a><a class="on" href="market.html">Thị trường</a></nav>
+      <h1>Thị trường Việt Nam</h1><div class="sub">Bản đồ nhiệt · Dẫn dắt chỉ số · Độ rộng · Thanh khoản · Khối ngoại · cập nhật mỗi phút trong phiên</div></div>
+    <div class="status"><div class="seg" id="theme"><button data-v="dark">🌙 Tối</button><button data-v="light">☀️ Sáng</button></div>
+      <span class="badge" id="badge"><i></i><span>Đang tải…</span></span><small id="meta"></small></div>
+  </header>
+  <section class="cards" id="cards"></section>
+  <section class="panel"><div class="ph"><div><h2>Bản đồ nhiệt</h2><div class="sub">Màu = % thay đổi hôm nay · kích thước theo lựa chọn bên phải · bấm vào mã để mở TradingView</div></div>
+    <div class="seg" id="size"><button data-v="val">GTGD</button><button data-v="cap">Vốn hóa</button></div></div><div id="map"></div><p class="note" id="mapNote"></p></section>
+  <div class="g2">
+    <section class="panel"><div class="ph"><div><h2>Cổ phiếu dẫn dắt VN-Index</h2><div class="sub">Điểm đóng góp vào chỉ số (ước tính theo vốn hóa)</div></div></div><div class="g2" id="movers"></div></section>
+    <section class="panel"><div class="ph"><div><h2>Khối ngoại theo mã</h2><div class="sub" id="fsub"></div></div><div class="seg" id="fmode"><button data-v="day">Hôm nay</button><button data-v="cum">Cộng dồn</button></div></div><div class="g2" id="foreign"></div></section>
+    <section class="panel"><div class="ph"><div><h2>Độ rộng và xu hướng</h2><div class="sub">Số mã tăng / giảm hôm nay, và xu hướng của từng mã qua 60 phiên</div></div></div><div id="breadth"></div><div class="cb" style="margin-top:12px"><canvas id="cTrend"></canvas></div>
+      <p class="note">Tích cực: giá &gt; MA20 &gt; MA50 · Tiêu cực: giá &lt; MA20 &lt; MA50 · còn lại là Trung tính. Chỉ tính mã GTGD TB ≥ 0,2 tỷ/phiên.</p></section>
+    <section class="panel"><div class="ph"><div><h2>Thanh khoản</h2><div class="sub">GTGD khớp lệnh 20 phiên · tỷ VND</div></div></div><div class="cb" style="height:310px"><canvas id="cLiq"></canvas></div><p class="note" id="liqNote"></p></section>
+  </div>
+  <section class="panel"><div class="ph"><div><h2>Bảng xếp hạng cổ phiếu</h2><div class="sub">Chỉ mã có GTGD hôm nay từ 1 tỷ</div></div><div class="seg" id="tab"><button data-v="up">Tăng mạnh</button><button data-v="down">Giảm mạnh</button><button data-v="val">GTGD cao</button></div></div><div style="overflow:auto"><table id="tbl"></table></div></section>
+  <p class="note" id="foot"></p>
+</div>
+<script>
+(() => {
+const $ = (id) => document.getElementById(id), isNum = (v) => typeof v === "number" && isFinite(v);
+const ls = { get(k, d) { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+const nf = (d) => new Intl.NumberFormat("vi-VN", { minimumFractionDigits: d, maximumFractionDigits: d }), F = [nf(0), nf(1), nf(2)];
+const sg = (v, d) => (isNum(v) ? (v > 0 ? "+" : v < 0 ? "−" : "") + F[d].format(Math.abs(v)) : "–");
+const pc = (v) => (isNum(v) ? sg(v, 2) + "%" : "–"), cls = (v) => (v > 0 ? "pos" : v < 0 ? "neg" : "flat");
+const dm = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`, css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const vt = (iso) => new Date(iso).toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit" });
+const tv = (t) => `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(t)}`;
+const S = { d: null, size: ls.get("vnm.size", "val"), f: ls.get("vnm.f", "day"), tab: ls.get("vnm.tab", "up"), ch: {} };
+// row: [mã, ngành, giá, %, vốn hóa, GTGD, NN ròng, điểm, xu hướng, có khớp]
+const live = () => ["regular", "lunch"].includes(S.d.session);
+function head() {
+  const d = S.d, age = (Date.now() - new Date(d.updatedAt)) / 6e4, b = $("badge");
+  const warn = live() && age > 6;
+  b.className = "badge" + (warn ? " warn" : live() ? " live" : "");
+  b.lastElementChild.textContent = warn ? `Số liệu chậm ${Math.round(age)} phút` : d.session === "regular" ? "LIVE · đang giao dịch" : d.session === "lunch" ? "Nghỉ trưa" : "Phiên đã hoàn tất";
+  $("meta").textContent = `Phiên ${dm(d.asOf)}/${d.asOf.slice(0, 4)} · cập nhật ${vt(d.updatedAt)}`;
+}
+function cards() {
+  const d = S.d, i = d.index, c = d.count, q = d.liq, card = (l, v, s) => `<div class="card"><div class="l">${l}</div><div class="v num">${v}</div><small>${s}</small></div>`;
+  const last = q.val[q.val.length - 1], cmp = (q.proj ?? last) / q.avg20 * 100 - 100, net = d.rows.reduce((a, r) => a + (r[6] || 0), 0), u = i.UPCOM;
+  const [p, n, m] = d.trend.mix[d.trend.mix.length - 1];
+  $("cards").innerHTML = card("VN-Index", `${F[2].format(i.VNINDEX.price)}`, `<span class="${cls(i.VNINDEX.chg)}">${sg(i.VNINDEX.chg, 2)} điểm · ${pc(i.VNINDEX.pct)}</span>`) +
+    card("VN30", F[2].format(i.VN30.price), `<span class="${cls(i.VN30.pct)}">${pc(i.VN30.pct)}</span>${u ? ` · UPCOM ${F[2].format(u.price)} <span class="${cls(u.pct)}">${pc(u.pct)}</span>` : ""}`) +
+    card("Độ rộng", `<span class="pos">${c.up}</span> / <span class="neg">${c.down}</span>`, `tăng / giảm · đứng giá ${c.flat}${live() ? ` · trần ${c.ceil} · sàn ${c.floor}` : ""}`) +
+    card("Thanh khoản", `${F[0].format(last)} tỷ`, q.proj ? `ước cả phiên ${F[0].format(q.proj)} tỷ · <span class="${cls(cmp)}">${sg(cmp, 0)}%</span> vs TB20` : `<span class="${cls(cmp)}">${sg(cmp, 0)}%</span> vs TB20`) +
+    card("Khối ngoại", d.rows.some((r) => r[6] !== null) ? `<span class="${cls(net)}">${sg(net, 0)} tỷ</span>` : "–", `xu hướng: ${p} tích cực · ${m} tiêu cực`);
+}
+function squarify(items, x, y, w, h) {   // items sorted desc by .v
+  const out = [], tot = items.reduce((a, i) => a + i.v, 0); if (!tot || w <= 0 || h <= 0) return out;
+  const k = (w * h) / tot; let i = 0;
+  while (i < items.length) {
+    const side = Math.min(w, h); let row = [], sum = 0, best = Infinity;
+    while (i < items.length) {
+      const a = items[i].v * k, s2 = sum + a, mx = Math.max(a, ...row.map((r) => r.a)), mn = Math.min(a, ...row.map((r) => r.a));
+      const wr = Math.max((side * side * mx) / (s2 * s2), (s2 * s2) / (side * side * mn));
+      if (wr > best) break; best = wr; row.push({ it: items[i], a }); sum = s2; i++;
+    }
+    const t = sum / side; let o = 0;
+    for (const r of row) { const l = r.a / t; out.push(w >= h ? { it: r.it, x, y: y + o, w: t, h: l } : { it: r.it, x: x + o, y, w: l, h: t }); o += l; }
+    if (w >= h) { x += t; w -= t; } else { y += t; h -= t; }
+  }
+  return out;
+}
+function heat(v) {
+  const a = Math.min(1, Math.abs(v) / 4), mix = (c0, c1) => c0.map((c, i) => Math.round(c + (c1[i] - c) * a));
+  if (Math.abs(v) < 0.005) return "rgb(92,92,100)";
+  return `rgb(${(v > 0 ? mix([62, 92, 74], [16, 142, 72]) : mix([104, 66, 66], [196, 44, 44])).join(",")})`;
+}
+function map() {
+  const el = $("map"), W = el.clientWidth, H = el.clientHeight, ix = S.size === "val" ? 5 : 4, g = {};
+  for (const r of S.d.rows) if (r[ix] > 0) (g[r[1]] ||= []).push(r);
+  const secs = Object.entries(g).map(([k, l]) => ({ k, l, v: Math.pow(l.reduce((a, r) => a + r[ix], 0), S.size === "cap" ? 0.8 : 0.9) })).sort((a, b) => b.v - a.v);
+  el.innerHTML = squarify(secs, 0, 0, W, H).map(({ it, x, y, w, h }) => {
+    const list = it.l.slice().sort((a, b) => b[ix] - a[ix]).slice(0, 40).map((r) => ({ r, v: r[ix] })), top = h > 40 ? 17 : 0;
+    const cells = squarify(list, 0, top, w - 2, h - 2 - top).filter((c) => c.w > 2 && c.h > 2).map((c) => {
+      const r = c.it.r, big = c.w > 34 && c.h > 28, one = !big && c.w > 26 && c.h > 13, fs = Math.max(10, Math.min(22, Math.sqrt(c.w * c.h) / 5));
+      const tip = `${r[0]} · ${S.d.sectors[r[1]]} · giá ${F[2].format(r[2])} · ${pc(r[3])} · GTGD ${F[1].format(r[5] || 0)} tỷ · vốn hóa ${F[0].format(r[4])} tỷ` + (isNum(r[6]) ? ` · NN ${sg(r[6], 1)} tỷ` : "");
+      return `<a href="${tv(r[0])}" target="_blank" rel="noopener" title="${tip}" style="left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px;background:${heat(r[3])};font-size:${fs}px">${big ? `<b>${r[0]}</b><span>${sg(r[3], 1)}%</span>` : one ? `<b style="font-size:10px">${r[0]}</b>` : ""}</a>`;
+    }).join("");
+    return `<div class="s" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px">${top ? `<b title="${S.d.sectors[it.k]}">${S.d.sectors[it.k]}</b>` : ""}${cells}</div>`;
+  }).join("");
+  $("mapNote").textContent = `${S.d.rows.length} mã, chia theo 19 ngành ICB cấp 2, mỗi ngành tối đa 40 mã lớn nhất. Màu đậm nhất ở ±4%. Diện tích các ngành được nén nhẹ để ngành nhỏ vẫn thấy được.`;
+}
+const bars = (list, col, f) => { const m = Math.max(...list.map((x) => Math.abs(x[1])), 1e-9); return list.map(([t, v]) => `<div class="br"><b><a href="${tv(t)}" target="_blank" rel="noopener">${t}</a></b><span class="t"><i style="width:${Math.abs(v) / m * 100}%;background:${col}"></i></span><span class="num ${cls(v)}">${f(v)}</span></div>`).join("") || "<small>Chưa có số</small>"; };
+function two(id, arr, f) {
+  const s = arr.filter((x) => isNum(x[1])).sort((a, b) => b[1] - a[1]);
+  $(id).innerHTML = `<div>${bars(s.filter((x) => x[1] > 0).slice(0, 10), "var(--green)", f)}</div><div>${bars(s.filter((x) => x[1] < 0).slice(-10).reverse(), "var(--red)", f)}</div>`;
+}
+function foreign() {
+  const d = S.d, cum = S.f === "cum";
+  two("foreign", cum ? Object.entries(d.foreignCum) : d.rows.map((r) => [r[0], r[6]]), (v) => sg(v, 1));
+  $("fsub").textContent = cum ? `Ròng cộng dồn ${d.foreignDays} phiên${d.foreignFrom ? " từ " + dm(d.foreignFrom) : ""} · tỷ VND` : `Ròng phiên ${dm(d.asOf)} · tỷ VND`;
+}
+function breadth() {
+  const c = S.d.count, t = c.up + c.down + c.flat || 1, sp = (n, col, l) => `<span style="width:${n / t * 100}%;background:${col}" title="${l}: ${n} mã">${n / t > 0.06 ? `${l} ${n}` : ""}</span>`;
+  $("breadth").innerHTML = `<div class="stack">${sp(c.up, "#1d8a4e", "Tăng")}${sp(c.flat, "#6d6d76", "Đứng giá")}${sp(c.down, "#c23b3b", "Giảm")}</div>`;
+}
+function chart(id, cfg) { if (typeof Chart === "undefined") return; if (S.ch[id]) S.ch[id].destroy(); S.ch[id] = new Chart($(id), cfg); }
+function charts() {
+  const d = S.d, tick = css("--muted"), grid = css("--line"), T = d.trend, base = { responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: "index", intersect: false } };
+  const pct = T.mix.map((m) => { const s = m[0] + m[1] + m[2] || 1; return m.map((x) => x / s * 100); });
+  const ax = { x: { stacked: true, grid: { display: false }, ticks: { color: tick, maxRotation: 0, autoSkip: true, maxTicksLimit: 8 } } };
+  chart("cTrend", { type: "bar", data: { labels: T.dates.map(dm), datasets: [["Tích cực", 0, "#2fa866"], ["Trung tính", 1, "#77777f"], ["Tiêu cực", 2, "#d04a4a"]].map(([l, k, c]) => ({ label: l, data: pct.map((p) => p[k]), backgroundColor: c, barPercentage: 1, categoryPercentage: 0.92 })) },
+    options: { ...base, plugins: { legend: { labels: { color: tick, boxWidth: 10 } }, tooltip: { callbacks: { label: (c) => ` ${c.dataset.label}: ${T.mix[c.dataIndex][c.datasetIndex]} mã (${F[0].format(c.parsed.y)}%)` } } },
+      scales: { x: ax.x, y: { stacked: true, max: 100, grid: { color: grid }, ticks: { color: tick, callback: (v) => v + "%" } } } } });
+  const q = d.liq, n = q.val.length, extra = q.val.map((v, i) => (i === n - 1 && q.proj ? Math.max(0, q.proj - v) : 0));
+  chart("cLiq", { type: "bar", data: { labels: q.dates.map(dm), datasets: [{ label: "Đã khớp", data: q.val, backgroundColor: q.val.map((_, i) => (i === n - 1 && live() ? css("--accent") : "#4b83bd")), stack: "a" }, ...(q.proj ? [{ label: "Ước phần còn lại", data: extra, backgroundColor: "rgba(230,176,122,.3)", stack: "a" }] : []),
+    { type: "line", label: "TB 20 phiên", data: q.val.map(() => q.avg20), borderColor: tick, borderDash: [4, 4], borderWidth: 1.5, pointRadius: 0 }] },
+    options: { ...base, plugins: { legend: { labels: { color: tick, boxWidth: 10 } }, tooltip: { callbacks: { label: (c) => ` ${c.dataset.label}: ${F[0].format(c.parsed.y)} tỷ` } } }, scales: { x: ax.x, y: { stacked: true, grid: { color: grid }, ticks: { color: tick, callback: (v) => F[0].format(v) } } } } });
+  $("liqNote").textContent = `Tổng khớp lệnh của ${d.rows.length} mã trong rổ, không gồm thỏa thuận.` + (q.proj ? " Ước cả phiên theo nhịp khối lượng thường ngày, 30 phút đầu còn nhiễu." : "");
+}
+function table() {
+  const k = S.tab, r = S.d.rows.filter((x) => x[9] && x[5] >= 1).sort((a, b) => (k === "up" ? b[3] - a[3] : k === "down" ? a[3] - b[3] : b[5] - a[5])).slice(0, 20);
+  const tr = { 1: `<span class="pos">Tích cực</span>`, 0: `<span class="flat">Trung tính</span>`, "-1": `<span class="neg">Tiêu cực</span>` };
+  $("tbl").innerHTML = `<thead><tr><th>Mã</th><th>Ngành</th><th>Giá</th><th>%</th><th>GTGD (tỷ)</th><th>NN ròng (tỷ)</th><th>Xu hướng</th></tr></thead><tbody>` + r.map((x) =>
+    `<tr><td><a href="${tv(x[0])}" target="_blank" rel="noopener">${x[0]}</a></td><td>${S.d.sectors[x[1]]}</td><td class="num">${F[2].format(x[2])}</td><td class="num ${cls(x[3])}">${pc(x[3])}</td><td class="num">${F[1].format(x[5])}</td><td class="num ${cls(x[6])}">${isNum(x[6]) ? sg(x[6], 1) : "–"}</td><td>${tr[x[8]]}</td></tr>`).join("") + "</tbody>";
+}
+function seg(id, key, store, fn) {
+  const paint = () => document.querySelectorAll(`#${id} button`).forEach((b) => b.classList.toggle("on", b.dataset.v === S[key]));
+  paint(); $(id).addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; S[key] = b.dataset.v; ls.set(store, S[key]); paint(); if (S.d) fn(); });
+}
+function all() { head(); cards(); map(); two("movers", S.d.rows.map((r) => [r[0], r[7]]), (v) => sg(v, 2)); foreign(); breadth(); charts(); table();
+  $("foot").textContent = `Nguồn: VPS (giá, khối lượng, khối ngoại), TradingView (số cổ phiếu). Rổ ${S.d.rows.length} mã vốn hóa ≥ 300 tỷ hoặc GTGD ≥ 0,5 tỷ/phiên. Không có số tự doanh. Không phải khuyến nghị đầu tư.` + (S.d.errors.length ? ` ⚠ ${S.d.errors.join(" | ")}` : ""); }
+async function get() {
+  if (window.LiveSrc && LiveSrc.on) { try { return await LiveSrc.file("market.json", false); } catch (e) { /* bản dự phòng */ } }
+  const r = await fetch("data/market.json?t=" + Date.now(), { cache: "no-store" }); if (!r.ok) throw new Error("HTTP " + r.status); return r.json();
+}
+async function load() {
+  try { const j = await get(); if (S.d && j.updatedAt <= S.d.updatedAt) return head(); S.d = j; all(); }
+  catch (e) { if (!S.d) { $("badge").className = "badge warn"; $("badge").lastElementChild.textContent = "Không tải được dữ liệu"; } else head(); }
+}
+S.theme = document.documentElement.dataset.theme || "dark";
+seg("theme", "theme", "rot.theme", () => { document.documentElement.dataset.theme = S.theme; all(); });
+seg("size", "size", "vnm.size", map); seg("fmode", "f", "vnm.f", foreign); seg("tab", "tab", "vnm.tab", table);
+let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => S.d && map(), 150); });
+(async function poll() { await load(); setTimeout(poll, document.hidden ? 180000 : window.LiveSrc && LiveSrc.on ? LiveSrc.nextDelay(40) : 60000); })();
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+})();
+</script>
+</body>
+</html>

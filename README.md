@@ -11,7 +11,7 @@ Trang: https://bachtranprivate2025-droid.github.io/VN-SECTOR-ROTATION-CLAUDE/
 | `.github/workflows/live.yml` → `scripts/live_loop.py` | Một job chạy dài: 08:50–15:10 mỗi phút tính lại và đẩy `rotation.json` + `foreign.json` lên nhánh `live-data`. Tự chuyển ca trước giới hạn 6 giờ; cron chỉ là dự phòng |
 | `scripts/build_live.py` | Tính chỉ số ngành, RS, điểm, RVOL, độ rộng, leader, khối ngoại |
 | `scripts/vnsrc.py` | Đọc nguồn VPS và TradingView |
-| `index.html` + `livesrc.js` | Trang tĩnh, đọc nhánh `live-data` mỗi phút; lỗi thì dùng `data/rotation.json` |
+| `index.html`, `market.html` + `livesrc.js` | Trang Sector Rotation và trang Thị trường (bản đồ nhiệt, dẫn dắt, độ rộng, thanh khoản, khối ngoại); đọc nhánh `live-data` mỗi phút, lỗi thì dùng bản trong `data/` |
 
 Nếu trang ngừng cập nhật: tab **Actions** → *Live data loop* → **Run workflow**.
 

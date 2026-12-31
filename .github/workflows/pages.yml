@@ -26,8 +26,8 @@ jobs:
       - name: Assemble site
         run: |
           mkdir -p _site/data
-          cp index.html livesrc.js .nojekyll _site/
-          cp data/rotation.json _site/data/
+          cp index.html market.html livesrc.js .nojekyll _site/
+          cp data/rotation.json data/market.json _site/data/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
