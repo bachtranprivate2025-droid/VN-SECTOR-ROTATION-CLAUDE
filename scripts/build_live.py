@@ -315,7 +315,7 @@ def snapshot(ctx: dict, now: datetime, foreign: dict | None = None, raw: dict | 
         ok = x["rsW"] > 0 and (x["foreign10"] or 0) > 0
         x["catalystConfirmed"] = ok
         x["catalyst"] = ("RS + khối ngoại xác nhận: " if ok else "Theo dõi: ") + sc["theme"]
-        x["leaders"] = by_l2.get(k, [])[:12]
+        x["leaders"] = by_l2.get(k, [])
         x["leaderCount"], x["members"] = len(by_l2.get(k, [])), len(mem)
         items.append(x)
     for i, x in enumerate(sorted(items, key=lambda x: -x["score"]), 1):

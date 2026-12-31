@@ -904,7 +904,7 @@ document.addEventListener("keydown", (e) => {
 
 (async function poll() {
   await load();
-  setTimeout(poll, document.hidden ? 180000 : window.LiveSrc && LiveSrc.on ? LiveSrc.nextDelay(25) : 60000);
+  setTimeout(poll, document.hidden ? 180000 : window.LiveSrc && LiveSrc.on ? LiveSrc.nextDelay(40) : 60000);
 })();
 document.addEventListener("visibilitychange", () => { if (!document.hidden && ageMin() > 1.2) load(); });
 })();
