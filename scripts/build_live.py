@@ -28,6 +28,7 @@ KEEP = 260                          # sessions shown on the page
 MIN_CAP, MIN_VAL = 300.0, 0.5       # universe: market cap (bn VND) or average traded value (bn VND/day)
 SMALL = {"3300", "4500", "5300", "5500", "5700", "6500", "8500", "9500", "0500"}  # few members: take them from 50 bn VND up
 LEAD_VAL, BREADTH_VAL = 1.0, 0.2    # liquidity floor for the leader map / the breadth count (bn VND/day)
+L4K = (5, 21, 63, 126)              # sessions of the 4 RS frames (1W, 1M, 3M, 6M)
 ROT_FROM_MAX, ROT_TO_MIN, ROT_SPREAD_MIN = -1.0, 0.5, 2.0
 OPEN, LUNCH, NOON, CLOSE = dtime(9, 0), dtime(11, 30), dtime(13, 0), dtime(15, 5)
 
@@ -54,6 +55,40 @@ def rotation_label(d, w, m):
     if d > 0:
         return "Hồi kỹ thuật"
     return "Weakening" if m > 0 else "Lagging"
+
+
+def ranks(vals: dict) -> dict:
+    """{key: value} → {key: rank}, 1 = weakest, ties share the average rank (pandas .rank())."""
+    o, out, i = sorted(vals, key=vals.get), {}, 0
+    while i < len(o):
+        j = i
+        while j + 1 < len(o) and vals[o[j + 1]] == vals[o[i]]:
+            j += 1
+        for k in o[i:j + 1]:
+            out[k] = (i + j) / 2 + 1
+        i = j + 1
+    return out
+
+
+def l4k_sums(closes: dict) -> dict:
+    """L4K of the pullback backtest: sum of the 4 performance ranks over 5/21/63/126 sessions."""
+    ok = {k: c for k, c in closes.items() if len(c) > L4K[-1] and c[-1 - L4K[-1]]}
+    tot = dict.fromkeys(ok, 0.0)
+    for w in L4K:
+        for k, r in ranks({k: c[-1] / c[-1 - w] for k, c in ok.items()}).items():
+            tot[k] += r
+    return tot
+
+
+def above_ma(c: list, w: int = 50):
+    a = c[-w:]
+    return a[-1] > sum(a) / w if len(a) == w and a[0] is not None else None
+
+
+def ratings(vals: dict) -> dict:
+    """percentile 1–99"""
+    o = sorted(vals, key=vals.get)
+    return {k: round(1 + 98 * i / max(1, len(o) - 1)) for i, k in enumerate(o)}
 
 
 def rotation_pick(perfs):
@@ -252,6 +287,14 @@ def snapshot(ctx: dict, now: datetime, foreign: dict | None = None, raw: dict | 
     pool.sort(key=lambda r: r["mscore"])
     for i, r in enumerate(pool):
         r["mrating"] = round(1 + 98 * i / (len(pool) - 1))
+    rt_d = ratings({r["t"]: r["rsD"] for r in pool})
+    rt_4 = ratings(l4k_sums({r["t"]: uni[r["t"]]["now"] for r in pool}))
+    for r in pool:
+        c = uni[r["t"]]["now"]
+        r["drating"], r["l4k"], r["ma50"] = rt_d[r["t"]], rt_4.get(r["t"]), above_ma(c)
+        for key, kk in (("Q", 63), ("H", 126)):
+            a, b = P(c, kk) if len(c) > kk and c[-1 - kk] else None, P(bench, kk)
+            r["rs" + key] = rnd(a - b, 2) if None not in (a, b) else None
     by_l2: dict[str, list] = {}
     for r in reversed(pool):
         by_l2.setdefault(r.pop("l2"), []).append(r)
@@ -265,7 +308,7 @@ def snapshot(ctx: dict, now: datetime, foreign: dict | None = None, raw: dict | 
     tot_t = sum(tv.values())
     prev_tot = sum(ctx["val"][k][-1] for k in codes)
 
-    items = []
+    items, closes = [], {}
     for sc in ctx["cfg"]:
         k = sc["code"]
         c = ctx["lv"][k] + ([ctx["lv"][k][-1] * num[k] / den[k]] if traded else [])
@@ -318,7 +361,14 @@ def snapshot(ctx: dict, now: datetime, foreign: dict | None = None, raw: dict | 
         x["catalyst"] = ("RS + khối ngoại xác nhận: " if ok else "Theo dõi: ") + sc["theme"]
         x["leaders"] = by_l2.get(k, [])
         x["leaderCount"], x["members"] = len(by_l2.get(k, [])), len(mem)
+        x["aboveMa50"] = above_ma(c)
         items.append(x)
+        closes[k] = c
+    tot4 = l4k_sums(closes)         # sectors above their MA50 first, then the rest (backtest rule); top 3 = the basket
+    for i, x in enumerate(sorted((x for x in items if x["code"] in tot4), key=lambda x: (not x["aboveMa50"], -tot4[x["code"]])), 1):
+        x["l4k"], x["l4kRank"] = tot4[x["code"]], i
+        for key, kk in (("Q", 63), ("H", 126)):
+            x["rs" + key] = rnd(P(closes[x["code"]], kk) - P(bench, kk))
     for i, x in enumerate(sorted(items, key=lambda x: -x["score"]), 1):
         x["rank"] = i
         x["strength"] = max(1, min(5, 6 - math.ceil((i - 1) / (len(items) - 1) * 5 - 1e-9)))
