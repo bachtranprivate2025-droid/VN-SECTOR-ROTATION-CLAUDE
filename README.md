@@ -1,36 +1,32 @@
-# VN Sector Rotation (Claude · FinLens)
+# VN Sector Rotation
 
-Dashboard xoay vòng ngành Việt Nam theo **19 ngành ICB cấp 2**, benchmark **VNINDEX** — bản VN của [US Sector Rotation](https://bachtranprivate2025-droid.github.io/US-ECTOR-ROTATION-CLAUDE/).
+Dashboard xoay vòng 19 ngành ICB cấp 2 so với VNINDEX, **tự cập nhật mỗi phút trong phiên HOSE** — không cần Claude hay FinLens.
 
 Trang: https://bachtranprivate2025-droid.github.io/VN-SECTOR-ROTATION-CLAUDE/
 
-- Performance ngày / 3D / 1W / 1M, RS vs VNINDEX, điểm RS đa khung, Sức mạnh /5, nhãn Rotation
-- RS vs VNINDEX 10 phiên, Relative RVOL 10 phiên, rotation theo từng phiên
-- Độ rộng ngành: % mã trên MA20 / MA50 / MA200 và thay đổi 5 / 20 phiên
-- Khối ngoại + tự doanh ròng 10 phiên theo ngành (đủ 19 ngành), dòng tiền mua − bán chủ động, tỷ trọng giá trị giao dịch trong phiên
-- P/E, P/B, ROE trung vị theo ngành
-- Bản đồ leader: mã RS Rating cao nhất trong từng ngành (rổ thanh khoản FinLens ~219 mã)
-- Chế độ **Trong phiên**: Perf ngành ước tính trong phiên + điểm LIVE trên chart
+## Cách chạy
 
-## Dữ liệu & cách cập nhật
+| Phần | Việc |
+|---|---|
+| `.github/workflows/live.yml` → `scripts/live_loop.py` | Một job chạy dài: 08:50–15:10 mỗi phút tính lại và đẩy `rotation.json` + `foreign.json` lên nhánh `live-data`. Tự chuyển ca trước giới hạn 6 giờ; cron chỉ là dự phòng |
+| `scripts/build_live.py` | Tính chỉ số ngành, RS, điểm, RVOL, độ rộng, leader, khối ngoại |
+| `scripts/vnsrc.py` | Đọc nguồn VPS và TradingView |
+| `index.html` + `livesrc.js` | Trang tĩnh, đọc nhánh `live-data` mỗi phút; lỗi thì dùng `data/rotation.json` |
 
-Toàn bộ dữ liệu lấy từ **FinLens MCP**. FinLens chỉ gọi được trong Claude, nên dữ liệu được cập nhật bởi **tác vụ định kỳ của Claude** (10:40 · 11:40 · 14:40 · 15:40, thứ 2–6, giờ VN) hoặc khi bấm **⚡ Cập nhật live** trên trang (mở Claude với lệnh cập nhật sẵn). Quy trình chi tiết: [`UPDATE.md`](UPDATE.md).
+Nếu trang ngừng cập nhật: tab **Actions** → *Live data loop* → **Run workflow**.
 
-```
-FinLens MCP ──(Claude)──▶ data/inputs/latest.json ──▶ scripts/build_vn.py ──▶ data/rotation.json ──▶ index.html
-                                             └──▶ data/history.json (chuỗi ~80 phiên, tự nối)
-```
+## Nguồn dữ liệu
 
-Mỗi lần push lên `main`, GitHub Actions (`.github/workflows/pages.yml`) deploy lại GitHub Pages.
+- **VPS**: giá, khối lượng, khối ngoại, VNINDEX, VN30 (thời gian thực) và lịch sử ngày.
+- **TradingView**: số cổ phiếu lưu hành, P/E, P/B, ROE. Lỗi thì dùng số cổ phiếu trong `config/stocks_icb.json`.
+- `config/stocks_icb.json`: phân ngành ICB (SSI, 31/12/2026). Mã niêm yết mới phải thêm tay.
+- `data/finlens_base.json`: chỉ số ngành FinLens đến 11/12/2026; sau đó nối bằng lợi suất tự tính.
 
-### Chạy thử local
-```bash
-python3 scripts/build_vn.py --now 2026-11-27T15:40
-python3 -m http.server 8000      # mở http://localhost:8000
-```
+Đây là API không chính thức, có thể đổi hoặc bị chặn. Khi lỗi, trang giữ bản tốt gần nhất và báo số liệu chậm.
 
-## Tuỳ chỉnh
-- Ngành, tên ngắn, màu, mã đại diện, chủ đề catalyst: `config/sectors.json`
-- Ngưỡng rotation, công thức điểm: đầu file `scripts/build_vn.py`
+## Công thức
 
-Không phải khuyến nghị đầu tư.
+- Lợi suất ngành = bình quân theo vốn hóa của các mã (vốn hóa ≥ 300 tỷ hoặc GTGD ≥ 0,5 tỷ/phiên; ngành ít mã lấy từ 50 tỷ).
+- Điểm = 0,15·RS ngày + 0,35·RS 1W + 0,5·RS 1M (so với VNINDEX).
+- RVOL trong phiên = khối lượng hiện tại ÷ tỷ lệ khối lượng thường đạt tới giờ đó ÷ TB 20 phiên.
+- Đối chiếu 179 phiên (đến 11/12/2026): tương quan thứ hạng ngành với FinLens 0,976; trùng trung bình 4,7/5 ngành top 5.

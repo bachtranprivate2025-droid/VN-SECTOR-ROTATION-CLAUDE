@@ -1,0 +1,36 @@
+name: Live data loop
+
+# One long job keeps the `live-data` branch fresh every minute during HOSE hours (scripts/live_loop.py) and
+# relays itself before the 6 h limit. The cron times (UTC = Hanoi − 7) are only backups; extra starts wait in the queue.
+# A push that changes the loop's code restarts it.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [scripts/**, config/**, data/finlens_base.json, .github/workflows/live.yml]
+  schedule:
+    - cron: "17 0 * * 1-5"
+    - cron: "37 1 * * 1-5"
+    - cron: "7 2 * * 1-5"
+    - cron: "7 3 * * 1-5"
+    - cron: "7 5 * * 1-5"
+    - cron: "7 7 * * 1-5"
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: live-loop
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
+jobs:
+  loop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and publish every minute
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/live_loop.py
