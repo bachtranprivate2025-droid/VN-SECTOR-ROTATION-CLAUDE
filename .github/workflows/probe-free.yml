@@ -1,10 +1,13 @@
 name: probe-free-data
 on: workflow_dispatch
 permissions:
-  contents: read
+  contents: write
 jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: python3 scripts/probe_free.py
+      - run: |
+          mkdir /tmp/d && cp raw.json.gz /tmp/d && cd /tmp/d && git init -q -b probe-data && git add . && git -c user.name=gh -c user.email=a@b.c commit -qm raw
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:probe-data
