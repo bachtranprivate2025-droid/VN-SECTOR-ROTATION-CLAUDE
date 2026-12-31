@@ -29,6 +29,7 @@ MIN_CAP, MIN_VAL = 300.0, 0.5       # universe: market cap (bn VND) or average t
 SMALL = {"3300", "4500", "5300", "5500", "5700", "6500", "8500", "9500", "0500"}  # few members: take them from 50 bn VND up
 LEAD_VAL, BREADTH_VAL = 1.0, 0.2    # liquidity floor for the leader map / the breadth count (bn VND/day)
 L4K = (5, 21, 63, 126)              # sessions of the 4 RS frames (1W, 1M, 3M, 6M)
+L4K_TAG = 90                        # tag "L4K" = top 10% of the pool by L4K and above the MA50
 ROT_FROM_MAX, ROT_TO_MIN, ROT_SPREAD_MIN = -1.0, 0.5, 2.0
 OPEN, LUNCH, NOON, CLOSE = dtime(9, 0), dtime(11, 30), dtime(13, 0), dtime(15, 5)
 
@@ -292,6 +293,7 @@ def snapshot(ctx: dict, now: datetime, foreign: dict | None = None, raw: dict | 
     for r in pool:
         c = uni[r["t"]]["now"]
         r["drating"], r["l4k"], r["ma50"] = rt_d[r["t"]], rt_4.get(r["t"]), above_ma(c)
+        r["isL4k"] = bool((r["l4k"] or 0) >= L4K_TAG and r["ma50"])
         for key, kk in (("Q", 63), ("H", 126)):
             a, b = P(c, kk) if len(c) > kk and c[-1 - kk] else None, P(bench, kk)
             r["rs" + key] = rnd(a - b, 2) if None not in (a, b) else None
@@ -308,7 +310,7 @@ def snapshot(ctx: dict, now: datetime, foreign: dict | None = None, raw: dict | 
     tot_t = sum(tv.values())
     prev_tot = sum(ctx["val"][k][-1] for k in codes)
 
-    items, closes = [], {}
+    items = []
     for sc in ctx["cfg"]:
         k = sc["code"]
         c = ctx["lv"][k] + ([ctx["lv"][k][-1] * num[k] / den[k]] if traded else [])
@@ -361,14 +363,7 @@ def snapshot(ctx: dict, now: datetime, foreign: dict | None = None, raw: dict | 
         x["catalyst"] = ("RS + khối ngoại xác nhận: " if ok else "Theo dõi: ") + sc["theme"]
         x["leaders"] = by_l2.get(k, [])
         x["leaderCount"], x["members"] = len(by_l2.get(k, [])), len(mem)
-        x["aboveMa50"] = above_ma(c)
         items.append(x)
-        closes[k] = c
-    tot4 = l4k_sums(closes)         # sectors above their MA50 first, then the rest (backtest rule); top 3 = the basket
-    for i, x in enumerate(sorted((x for x in items if x["code"] in tot4), key=lambda x: (not x["aboveMa50"], -tot4[x["code"]])), 1):
-        x["l4k"], x["l4kRank"] = tot4[x["code"]], i
-        for key, kk in (("Q", 63), ("H", 126)):
-            x["rs" + key] = rnd(P(closes[x["code"]], kk) - P(bench, kk))
     for i, x in enumerate(sorted(items, key=lambda x: -x["score"]), 1):
         x["rank"] = i
         x["strength"] = max(1, min(5, 6 - math.ceil((i - 1) / (len(items) - 1) * 5 - 1e-9)))

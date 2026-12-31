@@ -305,7 +305,7 @@ footer ul{margin:6px 0 0 18px;padding:0}
   <section class="panel" id="leadPanel">
     <div class="ph">
       <div><h2>Bản đồ mã mạnh nhất trong ngành mạnh nhất</h2><div class="sub" id="leadSub">Trái → phải: ngành mạnh → yếu (theo hạng bảng) · trong cột: mã RS cao nhất ở trên cùng</div></div>
-      <div class="phr"><div class="seg" id="leadMode"><button data-m="multi">RS đa khung</button><button data-m="rs" title="Mã mạnh hơn VNINDEX nhất trong hôm nay">RS nhanh 1D</button><button data-m="l4k" title="Tổng hạng 1W + 1M + 3M + 6M, trên MA50">L4K</button><button data-m="perf">Biến động giá</button></div><button class="btn fsbtn" data-fs="leadPanel" title="Phóng to bản đồ leader (Esc để thoát)">⛶ Phóng to</button></div>
+      <div class="phr"><div class="seg" id="leadMode"><button data-m="multi">RS đa khung</button><button data-m="rs" title="Mã mạnh hơn VNINDEX nhất trong hôm nay">RS nhanh 1D</button><button data-m="l4k" title="Xếp mã theo tổng hạng 1W + 1M + 3M + 6M">L4K</button><button data-m="perf">Biến động giá</button></div><button class="btn fsbtn" data-fs="leadPanel" title="Phóng to bản đồ leader (Esc để thoát)">⛶ Phóng to</button></div>
     </div>
     <div class="lmapwrap"><div class="lmap" id="leadMap"></div></div>
     <div class="rule" id="leadNote"></div>
@@ -355,7 +355,7 @@ footer ul{margin:6px 0 0 18px;padding:0}
         <li><b>Rotation theo phiên</b>: ngành yếu nhất ≤ −1%, ngành mạnh nhất ≥ +0,5%, spread ≥ 2 điểm %.</li>
         <li><b>Trong phiên (live)</b>: mọi cột (Perf, RS, điểm, hạng, độ rộng, leader) tính lại mỗi phút từ giá khớp gần nhất, nên thứ hạng còn thay đổi tới khi đóng cửa.</li>
         <li><b>RS đa khung (mã)</b>: điểm = 0,15·RS ngày + 0,35·RS 1W + 0,5·RS 1M của từng mã so với VNINDEX (cùng công thức điểm ngành), quy ra thứ hạng phần trăm 1–99 trên các mã GTGD TB 20 phiên ≥ 1 tỷ. Đây là chế độ mặc định của bản đồ leader và cột Mã đại diện.</li>
-        <li><b>RS nhanh 1D</b>: thứ hạng 1–99 của riêng RS ngày. <b>L4K</b>: tổng thứ hạng hiệu suất 5 / 21 / 63 / 126 phiên, ưu tiên trên MA50, theo luật của báo cáo backtest pullback. Mã niêm yết chưa đủ 126 phiên không có L4K.</li>
+        <li><b>RS nhanh 1D</b>: thứ hạng 1–99 của riêng RS ngày. Tag <b>L4K</b> trên cổ phiếu = tổng thứ hạng hiệu suất 5 / 21 / 63 / 126 phiên nằm trong top 10% và giá trên MA50 (cách xếp hạng của báo cáo backtest pullback). Mã niêm yết chưa đủ 126 phiên không có L4K.</li>
         <li><b>Độ rộng</b> = % mã trong ngành đóng cửa trên MA20 / MA50 / MA200 (các mã GTGD TB ≥ 0,2 tỷ/phiên). Δ5 / Δ20 = thay đổi điểm % của tỷ lệ trên MA50 so với 5 / 20 phiên trước. Xanh ≥ 50%, vàng 25–50%, đỏ &lt; 25%. Ngành tăng mà độ rộng thấp = dẫn dắt hẹp (vài mã vốn hóa lớn kéo).</li>
         <li><b>Khối ngoại</b> = giá trị mua − bán của khối ngoại, cộng mọi mã trong ngành. Trang bắt đầu lưu từ 31/12/2026 và cộng dồn tối đa 10 phiên. Không còn số tự doanh và dòng tiền chủ động vì nguồn miễn phí không có.</li>
         <li><b>GTGD</b> = giá trị khớp lệnh của ngành; tỷ trọng so với tổng 19 ngành, đ% = thay đổi so với cả phiên hôm trước. P/E, P/B, ROE là trung vị của tối đa 30 mã lớn nhất ngành.</li>
@@ -786,30 +786,26 @@ function renderLeaders() {
   document.querySelectorAll("#leadMode button").forEach((b) => b.classList.toggle("on", b.dataset.m === m));
   const byNum = (f) => (a, b) => (isNum(f(b)) ? f(b) : -1e9) - (isNum(f(a)) ? f(a) : -1e9);
   const lp = (r) => r.perfD, rt = { multi: (r) => r.mrating, rs: (r) => r.drating, l4k: (r) => r.l4k, perf: (r) => r.perfD }[m];
-  $("leadSub").textContent = m === "l4k"
-    ? "Trái → phải: ngành L4K cao → thấp, ngành trên MA50 đứng trước · trong cột: mã trên MA50 có L4K cao nhất ở trên cùng · " + ((k) => k ? `${k}/${d.main.length} ngành đang trên MA50` : "⚠ hiện không ngành nào trên MA50")(d.main.filter((x) => x.aboveMa50).length)
-    : `Trái → phải: ngành mạnh → yếu (${m === "perf" ? "theo % hôm nay" : "theo hạng bảng"}) · trong cột: ${m === "perf" ? "% tăng giá" : m === "rs" ? "RS nhanh 1D" : "RS đa khung"} cao nhất ở trên cùng`;
+  $("leadSub").textContent = `Trái → phải: ngành mạnh → yếu (${m === "perf" ? "theo % hôm nay" : "theo hạng bảng"}) · trong cột: ${{ perf: "% tăng giá", rs: "RS nhanh 1D", l4k: "L4K", multi: "RS đa khung" }[m]} cao nhất ở trên cùng · tag L4K = mạnh đều 4 khung và trên MA50`;
   const secs = rows().filter((x) => Array.isArray(x.leaders) && x.leaders.length).map((x) => {
     let st = x.leaders.filter((r) => isNum(rt(r))).sort(byNum(rt));
     if (m === "rs") { const g = st.filter((r) => r.drating >= LEAD_MIN); st = g.length ? g : st.slice(0, 1); }
     if (m === "l4k") st = st.filter((r) => r.ma50).concat(st.filter((r) => !r.ma50));
-    return { x, st: st.slice(0, LEAD_MAX), key: m === "perf" ? todayPerf(x, live) : m === "l4k" ? (isNum(x.l4kRank) ? -x.l4kRank : null) : x.score };
+    return { x, st: st.slice(0, LEAD_MAX), key: m === "perf" ? todayPerf(x, live) : x.score };
   }).filter((z) => z.st.length).sort((a, b) => (isNum(b.key) ? b.key : -1e9) - (isNum(a.key) ? a.key : -1e9));
   if (!secs.length) { $("leadMap").innerHTML = `<div class="lempty">Chưa có dữ liệu leader — đợi lần cập nhật kế tiếp.</div>`; return; }
   $("leadMap").style.setProperty("--n", secs.length);
   $("leadMap").innerHTML = secs.map(({ x, st, key }) => {
     const head = m === "perf"
       ? `<div class="lhead ${cls(key)}">${fp(key)}<small>${live ? "trong phiên" : "phiên " + dmy(d.asOf).slice(0, 5)}</small></div>`
-      : m === "l4k"
-      ? `<div class="lhead ${x.aboveMa50 ? "pos" : "neg"}">${x.l4kRank <= 3 ? (x.aboveMa50 ? "★ " : "☆ ") : ""}#${x.l4kRank ?? "–"} · ${isNum(x.l4k) ? NF[0].format(x.l4k) : "–"}/${4 * (d.main || []).length}<small>${x.aboveMa50 ? "▲" : "▼"}MA50<br>RS 3M ${fp(x.rsQ, 1)}</small></div>`
       : `<div class="lhead ${cls(key)}">#${x.rank ?? "–"} · ${fn(key)}<small>${isNum(x.strength) ? x.strength + "/5 · " : ""}RS 1D ${fp(x.rsD, 1)}</small></div>`;
     const blocks = st.map((r, i) => {
       const weak = (m === "multi" || m === "rs") ? !(rt(r) >= LEAD_MIN) : m === "l4k" && !(r.ma50 && r.l4k >= LEAD_MIN);
       const tip = `${r.t} · ${r.ex} · giá ${isNum(r.close) ? NF[2].format(r.close) : "N/A"} · 1D ${fp(r.perfD)} · 1W ${fp(r.perfW)} · 1M ${fp(r.perfM)}` +
         ` · RS vs VNINDEX: D ${fp(r.rsD, 1)} / 1W ${fp(r.rsW, 1)} / 1M ${fp(r.rsM, 1)} / 3M ${fp(r.rsQ, 1)} / 6M ${fp(r.rsH, 1)} · L4K ${isNum(r.l4k) ? r.l4k : "N/A"} · ${r.ma50 == null ? "chưa đủ MA50" : r.ma50 ? "trên MA50" : "dưới MA50"} · GTGD TB ${isNum(r.val) ? NF[1].format(r.val) : "N/A"} tỷ`;
-      const sub = m === "l4k" ? r.ma50 ? `L4K ${r.l4k}` : `${r.l4k} · ▼MA50` : m === "rs" ? `RS ${r.drating} · ${fp(r.rsD, 1)}` : `RS ${isNum(r.mrating) ? r.mrating : "–"} · ${m === "multi" ? fn(r.mscore, 1) : fp(r.rsD, 1)}`;
+      const sub = m === "l4k" ? r.ma50 ? `hạng ${r.l4k}` : `${r.l4k} · ▼MA50` : m === "rs" ? `RS ${r.drating} · ${fp(r.rsD, 1)}` : `RS ${isNum(r.mrating) ? r.mrating : "–"} · ${m === "multi" ? fn(r.mscore, 1) : fp(r.rsD, 1)}`;
       return `<a class="lb${weak ? " weak" : ""}" style="background:${shade(x.color, i * 0.075)}" href="${tvUrl(r.ex, r.t)}" target="_blank" rel="noopener" title="${esc(tip)}">` +
-        `<b>${esc(r.t)}</b><span class="lp ${cls(lp(r))}">${fp(lp(r), 1)}</span><span class="lr">${sub}</span></a>`;
+        `<b>${esc(r.t)}</b>${r.isL4k ? '<span class="by">L4K</span>' : ""}<span class="lp ${cls(lp(r))}">${fp(lp(r), 1)}</span><span class="lr">${sub}</span></a>`;
     }).join("");
     return `<div class="lcol">${head}${blocks}<div class="lname"><b>${esc(x.ticker)}</b>${esc(x.name)}<small>${x.leaderCount || 0} mã trong rổ</small></div></div>`;
   }).join("");
@@ -818,7 +814,7 @@ function renderLeaders() {
     : m === "rs"
     ? `RS nhanh 1D: thứ hạng 1–99 của RS ngày (% hôm nay − VNINDEX) trên ${d.multiPool || 0} mã GTGD TB ≥ 1 tỷ/phiên; số sau là RS ngày. Ngành giữ đúng hạng ở bảng (điểm đa khung), mỗi cột chỉ lấy mã RS ≥ ${LEAD_MIN} (tối đa ${LEAD_MAX}, ít nhất 1 mã). Dùng để tìm mã bật mạnh hôm nay trong ngành đang mạnh; đổi nhanh trong phiên.`
     : m === "l4k"
-    ? `L4K (đúng luật báo cáo backtest): cộng thứ hạng hiệu suất 4 khung 1W + 1M + 3M + 6M (5 / 21 / 63 / 126 phiên), không tính khung 1D. Số trên cột = tổng hạng của ngành (tối đa ${4 * (d.main || []).length}); ngành trên MA50 đứng trước, ★ = top 3 đạt chuẩn, ☆ = top 3 nhưng đang dưới MA50 (backtest chỉ lấy để cho đủ 3). L4K của mã = thứ hạng 1–99 của tổng hạng trên các mã GTGD TB ≥ 1 tỷ/phiên; ô mờ = dưới MA50 hoặc L4K dưới ${LEAD_MIN}. Backtest dùng L4K khi VNINDEX pullback, giữ khoảng 20 phiên; đây là bảng xếp hạng, chưa phải tín hiệu mua.`
+    ? `L4K: cộng thứ hạng hiệu suất 4 khung 1W + 1M + 3M + 6M (5 / 21 / 63 / 126 phiên), không tính khung 1D, quy ra hạng 1–99 trên các mã GTGD TB ≥ 1 tỷ/phiên. Tag <b>L4K</b> = hạng ≥ 90 (top 10%) và đang trên MA50. Mã trên MA50 đứng trước; ô mờ = dưới MA50 hoặc hạng dưới ${LEAD_MIN}. Đây là bảng xếp hạng, chưa phải tín hiệu mua: backtest dùng L4K khi VNINDEX pullback, giữ khoảng 20 phiên.`
     : `Biến động giá: ngành xếp theo Perf ${live ? "hôm nay (live)" : "phiên gần nhất"}, trong cột xếp theo % giá (tối đa ${LEAD_MAX} mã).`;
 }
 
